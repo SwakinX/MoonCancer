@@ -125,14 +125,10 @@ try {
         Write-Output "开始重命名目录..."
         Rename-Item -Path $MoonCancerDistPath -NewName "app" 
 
-        # 可选：生成本地安装版（需要 Inno Setup 7；CI 在下载启动器/更新器后单独生成）
+        # 可选：生成本地安装版（ISCC 定位由 build_installer.ps1 统一负责；CI 在下载启动器/更新器后单独生成）
         $launcherExe = Join-Path $buildDir "MoonCancer.exe"
         $updaterExe = Join-Path $buildDir "Updater.exe"
-        $isccPath = @(
-                "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe",
-                "${env:ProgramFiles}\Inno Setup 7\ISCC.exe"
-        ) | Where-Object { Test-Path $_ } | Select-Object -First 1
-        if ((Test-Path $launcherExe) -and (Test-Path $updaterExe) -and (Test-Path $isccPath)) {
+        if ((Test-Path $launcherExe) -and (Test-Path $updaterExe)) {
                 Write-Output "开始生成安装版..."
                 try {
                         & (Join-Path $PSScriptRoot "installer\build_installer.ps1") -Version $versionNumber -BuildDir (Join-Path $PSScriptRoot $buildDir) | Out-Host
@@ -142,7 +138,7 @@ try {
                 }
         }
         else {
-                Write-Output "跳过安装版：缺少 MoonCancer.exe / Updater.exe 或未安装 Inno Setup 7。"
+                Write-Output "跳过安装版：缺少 MoonCancer.exe / Updater.exe。"
         }
 
         Write-Output "构建完成。"

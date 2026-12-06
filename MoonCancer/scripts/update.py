@@ -1,6 +1,8 @@
 import os
+import subprocess
+import threading
 from PySide6.QtWidgets import QApplication
-from PySide6.QtCore import QEventLoop, QCoreApplication, QTimer
+from PySide6.QtCore import QEventLoop, QCoreApplication, QObject, QTimer, Signal
 from common.const import VERSION
 from common.logger import get_logger
 from common.proc import safe_run
@@ -41,7 +43,7 @@ def get_remote_version(updater):
         logger.warning(f"Updater not found, skip version check: {updater}")
         return None
     try:
-        result = safe_run([updater, '--version'], encoding='utf-8')
+        result = safe_run([updater, '--version'], encoding='utf-8', timeout=15)
         if result.returncode != 0:
             return None
         output = result.stdout.strip()
@@ -56,6 +58,9 @@ def get_remote_version(updater):
             'version': version,
             'description': description
         }
+    except subprocess.TimeoutExpired:
+        logger.warning("Updater version check timed out after 15s")
+        return None
     except Exception as e:
         logger.exception(f"Error getting version: {e}")
         return None
@@ -73,19 +78,37 @@ def is_new_version(local, remote):
             return False
     return False
     
-def check_update(is_silent=False):
-    logger.info("Checking Update")
-    local_version = get_local_version(base_folder)
-    if not os.path.exists(updater_path):
-        msg = QCoreApplication.translate("Updater", "未找到 Updater.exe，无法检查更新。源码运行或使用源码包时不会自动更新。")
-        logger.warning(msg)
-        if is_silent and _show_update_dialog:
-            _show_update_dialog(msg)
-        return False
-    message = get_remote_version(updater_path)
-    if not message:
-        logger.error("Failed to get remote version")
-    else:
+_checking = False
+_update_checker = None
+
+
+class _UpdateChecker(QObject):
+    finished = Signal(object, bool)
+
+    def __init__(self):
+        super().__init__()
+        self.finished.connect(self._on_finished)
+
+    def start(self, is_silent):
+        threading.Thread(target=self._worker, args=(is_silent,), daemon=True).start()
+
+    def _worker(self, is_silent):
+        try:
+            message = get_remote_version(updater_path)
+        except Exception:
+            logger.exception("Update check worker failed")
+            message = None
+        self.finished.emit(message, is_silent)
+
+    def _on_finished(self, message, is_silent):
+        global _checking
+        _checking = False
+        if not message:
+            logger.error(f"Failed to get remote version (local={get_local_version(base_folder)}, no release or network unavailable)")
+            check_assets_update()
+            return
+
+        local_version = get_local_version(base_folder)
         remote_version = message['version']
         description = message['description']
         logger.info(f"Local version: {local_version}")
@@ -93,19 +116,60 @@ def check_update(is_silent=False):
 
         if is_new_version(local_version, remote_version):
             logger.info(f"New version available: {remote_version}")
-            if _show_update_dialog(QCoreApplication.translate("Updater", "检测到新版本 {remote_version} 是否更新？\n\n{description}").format(remote_version=remote_version, description=description)):
+            if _show_update_dialog and _show_update_dialog(QCoreApplication.translate("Updater", "检测到新版本 {remote_version} 是否更新？\n\n{description}").format(remote_version=remote_version, description=description)):
                 if os.path.exists(updater_path):
                     os.startfile(updater_path)
                     os._exit(0)
                 else:
                     logger.error("Updater.exe not found.")
             check_assets_update()
-            return True
         else:
             logger.info(f"It's already the latest version: {local_version}")
-            if is_silent: _show_update_dialog(QCoreApplication.translate("Updater", "已经是最新版: {local_version}").format(local_version=local_version))
-    check_assets_update()
-    return False
+            if is_silent and _show_update_dialog:
+                _show_update_dialog(QCoreApplication.translate("Updater", "已经是最新版: {local_version}").format(local_version=local_version))
+            check_assets_update()
+
+
+class _AssetsProgress(QObject):
+    started = Signal()
+
+    def __init__(self, create_bar):
+        super().__init__()
+        self._create_bar = create_bar
+        self._bar = None
+        self._closed = False
+        self.started.connect(self._show)
+
+    def _show(self):
+        if self._closed or self._bar is not None or not self._create_bar:
+            return
+        self._bar = self._create_bar()
+        QApplication.processEvents()
+
+    def close(self):
+        self._closed = True
+        if self._bar is not None:
+            self._bar.close()
+            self._bar = None
+
+
+def check_update(is_silent=False):
+    global _checking, _update_checker
+    if _checking:
+        logger.info("Update check already running")
+        return
+    logger.info("Checking Update")
+    if not os.path.exists(updater_path):
+        msg = QCoreApplication.translate("Updater", "未找到 Updater.exe，跳过应用版本检查。源码运行或使用源码包时不会自动更新。")
+        logger.warning(msg)
+        if is_silent and _show_update_dialog:
+            _show_update_dialog(msg)
+        check_assets_update()
+        return
+    _checking = True
+    if _update_checker is None:
+        _update_checker = _UpdateChecker()
+    _update_checker.start(is_silent)
 
 def check_assets_update():
     from common.assets_sync import sync_assets
@@ -114,11 +178,19 @@ def check_assets_update():
     error = None
     fail_message = None
     title = QCoreApplication.translate("Updater", "资源更新")
+    progress_ui = _AssetsProgress(_create_assets_progress_bar)
+    started = False
+
+    def on_progress(index, total, path):
+        nonlocal started
+        if not started:
+            started = True
+            progress_ui.started.emit()
 
     def do_update():
         nonlocal result, error
         try:
-            result = sync_assets(base_folder)
+            result = sync_assets(base_folder, progress=on_progress)
         except Exception as e:
             error = e
         finally:
@@ -126,8 +198,6 @@ def check_assets_update():
 
     try:
         logger.info("Checking Assets Update")
-        progress_bar = _create_assets_progress_bar()
-        QApplication.processEvents()
 
         loop = QEventLoop()
         timer = QTimer()
@@ -140,7 +210,8 @@ def check_assets_update():
 
         loop.exec()
         timer.stop()
-        progress_bar.close()
+        QCoreApplication.processEvents()
+        progress_ui.close()
 
         if error:
             fail_message = QCoreApplication.translate("Updater", "资源更新失败: {}").format(error)
@@ -156,6 +227,7 @@ def check_assets_update():
         fail_message = QCoreApplication.translate("Updater", "资源更新检查失败: {}").format(e)
         logger.error(fail_message)
     finally:
+        progress_ui.close()
         if fail_message:
             signal.tray_notify.emit(title, fail_message, "error", 5000)
         manifest_path = os.path.join(base_folder, 'assets', 'manifest.json')

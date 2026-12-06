@@ -5,13 +5,39 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$iscc = @(
-    "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe",
-    "$env:ProgramFiles\Inno Setup 7\ISCC.exe"
-) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
-if (-not $iscc) {
-    throw "未找到 Inno Setup 7 的 ISCC.exe，请先安装 Inno Setup 7。"
+# ISCC 探测：优先读卸载注册表（winget 可能装到用户目录），再回退常见安装路径
+function Find-Iscc {
+    $registryRoots = @(
+        'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall',
+        'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall',
+        'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
+    )
+    $installDirs = @()
+    foreach ($root in $registryRoots) {
+        Get-ChildItem $root -ErrorAction SilentlyContinue | ForEach-Object {
+            $entry = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
+            if ($entry.DisplayName -like 'Inno Setup 7*' -and $entry.InstallLocation) {
+                $installDirs += $entry.InstallLocation
+            }
+        }
+    }
+    $installDirs += @(
+        "$env:ProgramFiles\Inno Setup 7",
+        "${env:ProgramFiles(x86)}\Inno Setup 7",
+        "$env:LOCALAPPDATA\Programs\Inno Setup 7"
+    )
+    foreach ($dir in $installDirs) {
+        $candidate = Join-Path $dir 'ISCC.exe'
+        if (Test-Path $candidate) { return $candidate }
+    }
+    return $null
 }
+
+$iscc = Find-Iscc
+if (-not $iscc) {
+    throw "未找到 Inno Setup 7 的 ISCC.exe（已检查注册表 HKLM/HKCU、Program Files、LOCALAPPDATA\Programs），请先安装 Inno Setup 7。"
+}
+Write-Output "ISCC: $iscc"
 
 $outputDir = Join-Path $BuildDir 'installer'
 New-Item -ItemType Directory -Path $outputDir -Force | Out-Null

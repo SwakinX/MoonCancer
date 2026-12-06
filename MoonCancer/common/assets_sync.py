@@ -21,7 +21,7 @@ PROXY_PREFIXES = ('https://gh-proxy.com/', 'https://ghfast.top/', 'https://gh-pr
 
 _PREFERRED_PROXY = ''
 _CONNECT_TIMEOUT = 6
-_READ_TIMEOUT = 30
+_READ_TIMEOUT = 15
 _SESSIONS = {}
 
 
@@ -151,7 +151,7 @@ def sync_assets(base_folder=None, progress=None):
     assets_dir = _assets_dir(base_folder)
     manifest_path = assets_dir / 'manifest.json'
 
-    remote_bytes = _fetch(ASSETS_MANIFEST_URL, timeout=20)
+    remote_bytes = _fetch(ASSETS_MANIFEST_URL, timeout=10)
     if not remote_bytes:
         return -1
     try:
@@ -177,6 +177,7 @@ def sync_assets(base_folder=None, progress=None):
         if isinstance(item, dict) and item.get('path'):
             local_map[item['path']] = item
 
+    logger.info(f"资源版本: local={local.get('version', 'none')}, remote={remote.get('version', 'none')}")
     assets_dir.mkdir(parents=True, exist_ok=True)
 
     pending = []

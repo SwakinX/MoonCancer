@@ -1,0 +1,52 @@
+language: zh-CN
+
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: false
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    drafts: false
+    base_branches:
+      - main
+  path_filters:
+    - "!assets/**"
+    - "!build/**"
+    - "!logs/**"
+    - "!**/__pycache__/**"
+    - "!**/*.png"
+    - "!**/*.jpg"
+    - "!**/*.jpeg"
+    - "!**/*.ico"
+    - "!**/*.lock"
+  path_instructions:
+    - path: "MoonCancer/common/assets_sync.py"
+      instructions: |
+        重点检查资源同步：代理回退、超时、md5 校验、临时文件原子替换、
+        路径穿越防护、失败时写入部分 manifest、清理旧文件是否会误删用户文件。
+    - path: "MoonCancer/scripts/detect/**"
+      instructions: |
+        重点检查：detect.json 缺失或损坏时的降级路径、DefsError 处理、
+        模板路径是否存在、资源未就绪时不要导致启动崩溃。
+    - path: "MoonCancer/scripts/update.py"
+      instructions: |
+        重点检查：QEventLoop 与后台线程的配合、进度条关闭、异常路径、
+        不要在 UI 线程做阻塞下载、资源更新失败后的提示是否准确。
+    - path: "MoonCancer/main.py"
+      instructions: |
+        重点检查：QApplication 创建顺序、DPI 设置、assets 同步必须早于
+        任何会读取 detect.json 的模块导入。
+    - path: "installer/**"
+      instructions: |
+        重点检查：AppId 与 updater 注册表检测是否一致、静默安装参数、
+        安装/卸载路径、覆盖升级时是否误删用户配置。
+    - path: ".github/workflows/**"
+      instructions: |
+        重点检查：权限最小化、secrets 使用、构建失败时是否继续执行后续步骤。
+
+chat:
+  auto_reply: true
