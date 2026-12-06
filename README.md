@@ -1,6 +1,6 @@
 <div align="center">
 
-# MoonCancer
+<h1 align="center"><img src="MoonCancer/resource/imagesUI/BB.png" width="48" alt="MoonCancer" /> MoonCancer</h1>
 
 **FGO 桌面端自动化助手**
 

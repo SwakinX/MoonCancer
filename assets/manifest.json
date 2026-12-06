@@ -5,7 +5,26 @@
             "path": "config/config.yaml",
             "size": 4420,
             "md5": "d918d4c3d9be93b15b22600d1afd4a8b"
- 
+        },
+        {
+            "path": "config/detect.JP.json",
+            "size": 148,
+            "md5": "7f788928d165de677969adfebf68a392"
+        },
+        {
+            "path": "config/detect.json",
+            "size": 21237,
+            "md5": "e2ce37b531d48b35def11cfa7b4c282f"
+        },
+        {
+            "path": "config/detect_meta.json",
+            "size": 38016,
+            "md5": "c25213bddb73afadee37c8e4b68f4345"
+        },
+        {
+            "path": "config/voice_roles.json",
+            "size": 3489,
+            "md5": "fa7d471c126eaefe9ddf98eccf44d616"
         },
         {
             "path": "images/addfriend.png",
@@ -288,24 +307,9 @@
             "md5": "433e3648256f8089298a878a522dbdf9"
         },
         {
-            "path": "images/cn/terminal.png",
-            "size": 5279,
-            "md5": "77141cc7e63d24c47060fd9c9b41de08"
-        },
-        {
-            "path": "images/grandduel/saber.png",
-            "size": 12205,
-            "md5": "b69dc5de31cb1b24179dd0e7d134e806"
-        },
-        {
             "path": "images/grandduel/archer.png",
             "size": 12478,
             "md5": "aed2a0e7f8a7697189342f9db316f324"
-        },
-        {
-            "path": "images/grandduel/caster.png",
-            "size": 12454,
-            "md5": "8e2e9769453403a4caa72ae79f141a96"
         },
         {
             "path": "images/grandduel/assassin.png",
@@ -313,14 +317,14 @@
             "md5": "a1753d3544ce1c1a3a7b0cfed5520597"
         },
         {
-            "path": "images/grandduel/lancer.png",
-            "size": 12206,
-            "md5": "152528661183d737c16736909851f148"
-        },
-        {
             "path": "images/grandduel/berserker.png",
             "size": 12116,
             "md5": "86cb870cac945cffabf0eb8f08b7833c"
+        },
+        {
+            "path": "images/grandduel/caster.png",
+            "size": 12454,
+            "md5": "8e2e9769453403a4caa72ae79f141a96"
         },
         {
             "path": "images/grandduel/extra1.png",
@@ -333,9 +337,19 @@
             "md5": "e32fdf6b33bf2615bb77d9d9a0013a97"
         },
         {
+            "path": "images/grandduel/lancer.png",
+            "size": 12206,
+            "md5": "152528661183d737c16736909851f148"
+        },
+        {
             "path": "images/grandduel/rider.png",
             "size": 12621,
             "md5": "ca30960edccfc1cb4843b0a4a81b4fce"
+        },
+        {
+            "path": "images/grandduel/saber.png",
+            "size": 12205,
+            "md5": "b69dc5de31cb1b24179dd0e7d134e806"
         },
         {
             "path": "images/jp/cantskip.png",
@@ -388,14 +402,9 @@
             "md5": "1be8f10e2006cdd293b52fa864e60f59"
         },
         {
-            "path": "images/jp/terminal.png",
-            "size": 4690,
-            "md5": "19c420ff9f2ea60f8cad8e3337f76d33"
-        },
-        {
-            "path": "images/REISOU/neutral.png",
-            "size": 7114,
-            "md5": "89e977bda2637cd15d09d20f5fe00aec"
+            "path": "images/REISOU/assassin.png",
+            "size": 8020,
+            "md5": "42abf23f3970547bac9b253e782b48f8"
         },
         {
             "path": "images/REISOU/beast.png",
@@ -403,29 +412,9 @@
             "md5": "936524057e8300785b5ada6cae556786"
         },
         {
-            "path": "images/REISOU/saber.png",
-            "size": 7705,
-            "md5": "b215ed3fe1852fd200ef6090c1cc5cdf"
-        },
-        {
-            "path": "images/REISOU/teatime.png",
-            "size": 8058,
-            "md5": "86645f7cdc4ba4ea047f0d5b2d34a780"
-        },
-        {
-            "path": "images/REISOU/lunch.png",
-            "size": 7278,
-            "md5": "45a0d3ad73f8cee7db6a988d09314be4"
-        },
-        {
-            "path": "images/REISOU/little_da_vinci.png",
-            "size": 7363,
-            "md5": "04e05fd3188ab573d437a170083b19cd"
-        },
-        {
-            "path": "images/REISOU/star_evil.png",
-            "size": 8317,
-            "md5": "43b94d744ad3dfa354cf9221b93688cc"
+            "path": "images/REISOU/berserker.png",
+            "size": 7336,
+            "md5": "2de4ca154f7d0e207cb9281f88edc461"
         },
         {
             "path": "images/REISOU/caster.png",
@@ -433,44 +422,9 @@
             "md5": "10744a28528a520df91237806c8774ed"
         },
         {
-            "path": "images/REISOU/assassin.png",
-            "size": 8020,
-            "md5": "42abf23f3970547bac9b253e782b48f8"
-        },
-        {
-            "path": "images/REISOU/living_human.png",
-            "size": 7991,
-            "md5": "6c7dd56ff0c967ffbf6b7dc1dd56e090"
-        },
-        {
             "path": "images/REISOU/chaos_seven.png",
             "size": 7233,
             "md5": "ac0203c4321916ef4f25da3e74504e7f"
-        },
-        {
-            "path": "images/REISOU/spiritron_dress.png",
-            "size": 7175,
-            "md5": "5b36f1140c128bbc83a6ea7736edfa8d"
-        },
-        {
-            "path": "images/REISOU/berserker.png",
-            "size": 7336,
-            "md5": "2de4ca154f7d0e207cb9281f88edc461"
-        },
-        {
-            "path": "images/REISOU/lawful_good.png",
-            "size": 7831,
-            "md5": "b1b4f86fa9ad57ea442b4a84674055df"
-        },
-        {
-            "path": "images/REISOU/lawful_female.png",
-            "size": 8123,
-            "md5": "955b122590924bd19ab776b373743d23"
-        },
-        {
-            "path": "images/REISOU/fou_mes.png",
-            "size": 7806,
-            "md5": "35465b19b9c2c5bdfaa32df5ba8ddadd"
         },
         {
             "path": "images/REISOU/da_vinci.png",
@@ -478,9 +432,64 @@
             "md5": "d38f340187c6d885dc564b8d2cbd9d32"
         },
         {
+            "path": "images/REISOU/fou_mes.png",
+            "size": 7806,
+            "md5": "35465b19b9c2c5bdfaa32df5ba8ddadd"
+        },
+        {
+            "path": "images/REISOU/lawful_female.png",
+            "size": 8123,
+            "md5": "955b122590924bd19ab776b373743d23"
+        },
+        {
+            "path": "images/REISOU/lawful_good.png",
+            "size": 7831,
+            "md5": "b1b4f86fa9ad57ea442b4a84674055df"
+        },
+        {
+            "path": "images/REISOU/little_da_vinci.png",
+            "size": 7363,
+            "md5": "04e05fd3188ab573d437a170083b19cd"
+        },
+        {
+            "path": "images/REISOU/living_human.png",
+            "size": 7991,
+            "md5": "6c7dd56ff0c967ffbf6b7dc1dd56e090"
+        },
+        {
+            "path": "images/REISOU/lunch.png",
+            "size": 7278,
+            "md5": "45a0d3ad73f8cee7db6a988d09314be4"
+        },
+        {
+            "path": "images/REISOU/neutral.png",
+            "size": 7114,
+            "md5": "89e977bda2637cd15d09d20f5fe00aec"
+        },
+        {
             "path": "images/REISOU/rider.png",
             "size": 6812,
             "md5": "16ebe48cc616449af4098c5cae286d4a"
+        },
+        {
+            "path": "images/REISOU/saber.png",
+            "size": 7705,
+            "md5": "b215ed3fe1852fd200ef6090c1cc5cdf"
+        },
+        {
+            "path": "images/REISOU/spiritron_dress.png",
+            "size": 7175,
+            "md5": "5b36f1140c128bbc83a6ea7736edfa8d"
+        },
+        {
+            "path": "images/REISOU/star_evil.png",
+            "size": 8317,
+            "md5": "43b94d744ad3dfa354cf9221b93688cc"
+        },
+        {
+            "path": "images/REISOU/teatime.png",
+            "size": 8058,
+            "md5": "86645f7cdc4ba4ea047f0d5b2d34a780"
         },
         {
             "path": "static/adb/windows/adb.exe",
