@@ -37,7 +37,8 @@ $iscc = Find-Iscc
 if (-not $iscc) {
     throw "未找到 Inno Setup 7 的 ISCC.exe（已检查注册表 HKLM/HKCU、Program Files、LOCALAPPDATA\Programs），请先安装 Inno Setup 7。"
 }
-Write-Output "ISCC: $iscc"
+# 仅用于日志：不能用 Write-Output，否则会被调用方当成返回路径的一部分
+Write-Host "ISCC: $iscc"
 
 $outputDir = Join-Path $BuildDir 'installer'
 New-Item -ItemType Directory -Path $outputDir -Force | Out-Null

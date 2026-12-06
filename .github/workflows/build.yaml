@@ -100,28 +100,19 @@ jobs:
             }
           }
 
-      - name: Build with Nuitka
-        id: build
-        env:
-          PYTHONIOENCODING: utf-8
+      - name: 安装 Inno Setup 7
+        if: success() && needs.check.outputs.tag != ''
         shell: pwsh
-        run: |
-          cd ${{ github.workspace }}
-          uv run devTools\replace.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          .\build.ps1
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Get-ChildItem -Path build 
-          Add-Content -Path $env:GITHUB_OUTPUT -Value "buildPath=${{ github.workspace }}\build"
+        run: winget install --id JRSoftware.InnoSetup.7 -e -s winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
 
       - name: Download latest Launcher and Updater
-        if: steps.build.outcome == 'success'
+        if: success() && needs.check.outputs.tag != ''
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.TOKEN }}
         run: |
           $ErrorActionPreference = 'Stop'
-          # Launcher/Updater 不再随仓库分发，从各自仓库的最新 Release 获取
+          # Launcher/Updater 不再随仓库分发，从各自仓库的最新 Release 获取（先放好，build.ps1 会据此生成安装版）
           $targets = @(
                   @{ repo = 'SwakinX/MoonCancerLauncher'; dest = 'build\MoonCancer.exe' },
                   @{ repo = 'SwakinX/MoonCancerUpdater'; dest = 'build\Updater.exe' }
@@ -141,6 +132,24 @@ jobs:
                   Write-Output "已就位: $($t.dest) ($([math]::Round((Get-Item $t.dest).Length / 1KB)) KB)"
           }
 
+      - name: Build with Nuitka
+        id: build
+        env:
+          PYTHONIOENCODING: utf-8
+        shell: pwsh
+        run: |
+          cd ${{ github.workspace }}
+          uv run devTools\replace.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\build.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem -Path build
+          $setup = Get-ChildItem -Path 'build\installer\*_Setup.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $setup) { throw "安装包未生成" }
+          Write-Output "安装包: $($setup.FullName)"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "buildPath=${{ github.workspace }}\build"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "setupPath=$($setup.FullName)"
+
       - name: Zip build directory
         if: success() && needs.check.outputs.tag != ''
         run: |
@@ -148,7 +157,7 @@ jobs:
           $zipName = "MoonCancer_${{ matrix.platform }}_${{ needs.check.outputs.tag }}.7z"
           $zipPath = "${{ steps.build.outputs.buildPath }}"
           try {
-            7z a -t7z $zipName $zipPath/*
+            7z a -t7z $zipName $zipPath/* "-x!installer"
             }
           catch {
             if (!(Get-Module -Name 7Zip4Powershell -ListAvailable)) {
@@ -160,22 +169,6 @@ jobs:
           Add-Content -Path $env:GITHUB_OUTPUT -Value "zipPath=$zipName"
         id: zip
 
-      - name: 安装 Inno Setup 7
-        if: success() && needs.check.outputs.tag != ''
-        shell: pwsh
-        run: winget install --id JRSoftware.InnoSetup.7 -e -s winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
-
-      - name: Build installer
-        id: installer
-        if: success() && needs.check.outputs.tag != ''
-        shell: pwsh
-        run: |
-          $version = "${{ needs.check.outputs.tag }}".TrimStart('v')
-          $setup = .\installer\build_installer.ps1 -Version $version -BuildDir "${{ github.workspace }}\build"
-          if (-not (Test-Path $setup)) { throw "安装包未生成: $setup" }
-          Write-Output "安装包: $setup"
-          Add-Content -Path $env:GITHUB_OUTPUT -Value "setupPath=$setup"
-
       - name: Create Release
         if: success() && needs.check.outputs.tag != ''
         uses: ncipollo/release-action@v1
@@ -185,7 +178,7 @@ jobs:
           generateReleaseNotes: true
           artifacts: |
             ${{ steps.zip.outputs.zipPath }}
-            ${{ steps.installer.outputs.setupPath }}
+            ${{ steps.build.outputs.setupPath }}
           draft: false
           prerelease: false
           allowUpdates: true
