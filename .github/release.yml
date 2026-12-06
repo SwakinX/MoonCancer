@@ -1,0 +1,7 @@
+# Categories for GitHub auto-generated release notes
+# Only changes merged into main via pull requests are included; direct commits are excluded
+changelog:
+  categories:
+    - title: Changes
+      labels:
+        - "*"

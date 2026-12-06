@@ -1,0 +1,21 @@
+#view {
+    background-color: transparent;
+}
+
+QScrollArea {
+    border: none;
+    background-color: transparent;
+}
+
+#configChip {
+    padding: 2px 10px;
+    border-radius: 4px;
+
+    color: rgba(0, 0, 0, 0.60);
+    background-color: rgba(0, 0, 0, 0.05);
+}
+
+#configChip:disabled {
+    color: rgba(0, 0, 0, 0.22);
+    background-color: rgba(0, 0, 0, 0.03);
+}

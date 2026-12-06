@@ -1,0 +1,1836 @@
+{
+  "source": "MoonCancer/scripts/detect/regions.py",
+  "source_sha1": "b5ae39d411a4",
+  "methods": [
+    {
+      "name": "findFriend",
+      "line": 125,
+      "kind": "partial",
+      "returns": "any",
+      "params": {
+        "rect": [
+          0.1,
+          0.23,
+          0.3,
+          1
+        ],
+        "threshold": 0.015
+      },
+      "templates": [
+        "reisou/{e}"
+      ],
+      "desc": "查找好友支援位置",
+      "extraction": "partial"
+    },
+    {
+      "name": "findGrandClass",
+      "line": 152,
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.02,
+          0.43,
+          0.11,
+          0.57
+        ],
+        "threshold": 0.02
+      },
+      "templates": [
+        "grandduel/{ctype}"
+      ],
+      "desc": "查找冠位战",
+      "extraction": "auto"
+    },
+    {
+      "name": "findNextOne",
+      "line": 26,
+      "kind": "partial",
+      "returns": "any",
+      "params": {
+        "rect": null,
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "",
+      "extraction": "manual"
+    },
+    {
+      "name": "findRedDot",
+      "line": 32,
+      "kind": "partial",
+      "returns": "any",
+      "params": {
+        "rect": null,
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "",
+      "extraction": "manual"
+    },
+    {
+      "name": "getAllServantLevel",
+      "source": "assets/config/detect.json",
+      "kind": "ocr",
+      "returns": "int_list",
+      "params": {
+        "rect": [
+          0.08,
+          0.96,
+          0.672,
+          1
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "获取场上所有从者等级",
+      "extraction": "defs"
+    },
+    {
+      "name": "getAllServanthp",
+      "source": "assets/config/detect.json",
+      "kind": "ocr",
+      "returns": "int_list",
+      "params": {
+        "rect": [
+          0.115,
+          0.855,
+          0.74,
+          0.895
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "获取场上所有从者当前HP",
+      "extraction": "defs"
+    },
+    {
+      "name": "getCurrentAP",
+      "line": 273,
+      "kind": "text",
+      "returns": "str",
+      "params": {
+        "rect": [
+          0.183,
+          0.915,
+          0.25,
+          0.955
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "获取当前AP值",
+      "extraction": "auto"
+    },
+    {
+      "name": "getCurrentEnemyInfo",
+      "line": 213,
+      "kind": "partial",
+      "returns": "any",
+      "params": {
+        "rect": [
+          0.053,
+          0.175,
+          0.46,
+          0.23
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "获取敌人信息,返回[(name,lv,hp),]",
+      "extraction": "partial"
+    },
+    {
+      "name": "getCurrentServantInfo",
+      "line": 240,
+      "kind": "partial",
+      "returns": "any",
+      "params": {
+        "rect": null,
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "获取从者信息,返回[(name,lv,hp),]",
+      "extraction": "partial"
+    },
+    {
+      "name": "getEnemyCount",
+      "source": "assets/config/detect.json",
+      "kind": "ocr",
+      "returns": "int",
+      "params": {
+        "rect": [
+          0.666,
+          0.059,
+          0.76,
+          0.112
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "获取当前敌人总数",
+      "extraction": "defs"
+    },
+    {
+      "name": "getEventPoint",
+      "source": "assets/config/detect.json",
+      "kind": "ocr",
+      "returns": "int",
+      "params": {
+        "rect": [
+          0.68,
+          0.765,
+          0.89,
+          0.83
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "获取战斗后活动点总数",
+      "extraction": "defs"
+    },
+    {
+      "name": "getFieldServantHp",
+      "line": 103,
+      "kind": "partial",
+      "returns": "any",
+      "params": {
+        "rect": null,
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "获取场上从者当前HP",
+      "extraction": "partial"
+    },
+    {
+      "name": "getKizunaLevel",
+      "line": 80,
+      "kind": "ocr",
+      "returns": "int_list",
+      "params": {
+        "rect": [
+          0.84,
+          0.33,
+          0.92,
+          0.62
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "获取羁绊等级：每个识别段独立取数字（不跨段拼接，避免两行的 '1'+'0' 拼成 10），返回其中 10~15 的等级，无则 None",
+      "extraction": "auto"
+    },
+    {
+      "name": "getLvAndName",
+      "line": 200,
+      "kind": "partial",
+      "returns": "any",
+      "params": {
+        "rect": null,
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "",
+      "extraction": "manual"
+    },
+    {
+      "name": "getOrdealCall",
+      "line": 197,
+      "kind": "template",
+      "returns": "pos",
+      "params": {
+        "rect": [
+          0.8,
+          0.12,
+          0.9,
+          0.6
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/ORDEALCALL{n}"
+      ],
+      "desc": "根据编号获取对应的OrdealCall",
+      "extraction": "auto"
+    },
+    {
+      "name": "getQP",
+      "source": "assets/config/detect.json",
+      "kind": "ocr",
+      "returns": "int",
+      "params": {
+        "rect": [
+          0.26,
+          0.765,
+          0.48,
+          0.83
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "获取战斗后量子总数",
+      "extraction": "defs"
+    },
+    {
+      "name": "getQuestTitle",
+      "source": "assets/config/detect.json",
+      "kind": "text",
+      "returns": "str",
+      "params": {
+        "rect": [
+          0.6,
+          0.165,
+          0.79,
+          0.228
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "关卡入口弹窗标题",
+      "extraction": "defs"
+    },
+    {
+      "name": "getServantCount",
+      "line": 112,
+      "kind": "text",
+      "returns": "str",
+      "params": {
+        "rect": [
+          0.03,
+          0.72,
+          0.95,
+          0.765
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "",
+      "extraction": "auto"
+    },
+    {
+      "name": "getStage",
+      "source": "assets/config/detect.json",
+      "kind": "ocr",
+      "returns": "int",
+      "params": {
+        "rect": [
+          0.68,
+          0.01,
+          0.705,
+          0.06
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "获取当前关卡阶段",
+      "extraction": "defs"
+    },
+    {
+      "name": "getStormCanisters",
+      "line": 120,
+      "kind": "composite",
+      "returns": "int",
+      "params": {
+        "rect": [
+          0.272,
+          0.92,
+          0.285,
+          0.955
+        ],
+        "threshold": null
+      },
+      "templates": [
+        "base/STORMCANISTER"
+      ],
+      "desc": "获取当前风暴罐数",
+      "extraction": "auto"
+    },
+    {
+      "name": "getTeamIndex",
+      "line": 191,
+      "kind": "partial",
+      "returns": "any",
+      "params": {
+        "rect": null,
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "获取当前队伍索引",
+      "extraction": "manual"
+    },
+    {
+      "name": "getTotalStage",
+      "line": 117,
+      "kind": "ocr",
+      "returns": "int",
+      "params": {
+        "rect": [
+          0.712,
+          0.007,
+          0.732,
+          0.06
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "获取关卡总阶段",
+      "extraction": "auto"
+    },
+    {
+      "name": "getTurn",
+      "line": 114,
+      "kind": "ocr",
+      "returns": "int",
+      "params": {
+        "rect": [
+          0.69,
+          0.115,
+          0.72,
+          0.154
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "获取当前回合阶段",
+      "extraction": "auto"
+    },
+    {
+      "name": "getplantCount",
+      "source": "assets/config/detect.json",
+      "kind": "ocr",
+      "returns": "int",
+      "params": {
+        "rect": [
+          0.69,
+          0.855,
+          0.73,
+          0.91
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "获取可种植苹果数量",
+      "extraction": "defs"
+    },
+    {
+      "name": "isAddFriend",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.38,
+          0.81,
+          0.68,
+          0.89
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/ADDFRIEND"
+      ],
+      "desc": "检测是否在好友申请界面",
+      "extraction": "defs"
+    },
+    {
+      "name": "isApEmpty",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.407,
+          0.808,
+          0.592,
+          0.906
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/APEMPTY"
+      ],
+      "desc": "检测AP是否为空",
+      "extraction": "defs"
+    },
+    {
+      "name": "isAppUpdate",
+      "source": "assets/config/detect.json",
+      "kind": "text",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.165,
+          0.14,
+          0.8,
+          0.7
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "检测是否有应用更新",
+      "extraction": "defs"
+    },
+    {
+      "name": "isAssistReisou",
+      "line": 147,
+      "kind": "template",
+      "returns": "any",
+      "params": {
+        "rect": [
+          0.1,
+          0.23,
+          0.3,
+          1
+        ],
+        "threshold": 0.015
+      },
+      "templates": [
+        "reisou/{e}"
+      ],
+      "desc": "检测是否有支援礼装",
+      "extraction": "auto"
+    },
+    {
+      "name": "isAttackBack",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.875,
+          0.9,
+          1,
+          1
+        ],
+        "threshold": 0.07
+      },
+      "templates": [
+        "base/ATTACKBACK"
+      ],
+      "desc": "检测是在指令卡选择界面",
+      "extraction": "defs"
+    },
+    {
+      "name": "isBackInterlude",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0,
+          0.13,
+          0.42,
+          0.24
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/BACK"
+      ],
+      "desc": "检测是否有返回幕间",
+      "extraction": "defs"
+    },
+    {
+      "name": "isBattleContinue",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.54,
+          0.73,
+          0.766,
+          0.865
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/BATTLECONTINUE"
+      ],
+      "desc": "检测是否在战斗继续界面",
+      "extraction": "defs"
+    },
+    {
+      "name": "isBattleDefeated",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.471,
+          0.139,
+          0.539,
+          0.245
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/DEFEATED"
+      ],
+      "desc": "检测是否战斗失败",
+      "extraction": "defs"
+    },
+    {
+      "name": "isBattleFinished",
+      "source": "assets/config/detect.json",
+      "kind": "composite",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.09,
+          0.21,
+          0.3,
+          0.3
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "检测战斗是否结束",
+      "extraction": "defs"
+    },
+    {
+      "name": "isBattleFormation",
+      "source": "assets/config/detect.json",
+      "kind": "composite",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.836,
+          0.878,
+          0.992,
+          0.986
+        ],
+        "threshold": null
+      },
+      "templates": [
+        "base/BATTLEBEGIN",
+        "base/LINE"
+      ],
+      "desc": "检测是否在编队界面",
+      "extraction": "defs"
+    },
+    {
+      "name": "isBattleTips",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.54,
+          0.72,
+          0.766,
+          0.84
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/BATTLECONTINUE"
+      ],
+      "desc": "检测是否在战斗提示界面",
+      "extraction": "defs"
+    },
+    {
+      "name": "isChaldeaDoor",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "pos",
+      "params": {
+        "rect": [
+          0.5,
+          0.4,
+          0.6,
+          1
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/CHALDEADOOR"
+      ],
+      "desc": "检测迦勒底之门",
+      "extraction": "defs"
+    },
+    {
+      "name": "isChapterClearance",
+      "source": "assets/config/detect.json",
+      "kind": "text",
+      "returns": "bool",
+      "params": {
+        "rect": null,
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "检测是否通关",
+      "extraction": "defs"
+    },
+    {
+      "name": "isChooseFriend",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.69,
+          0.13,
+          0.76,
+          0.23
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/CHOOSEFRIEND"
+      ],
+      "desc": "检测是否在选择好友界面",
+      "extraction": "defs"
+    },
+    {
+      "name": "isCloseTips",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "pos",
+      "params": {
+        "rect": [
+          0.94,
+          0,
+          1,
+          0.1
+        ],
+        "threshold": 0.06
+      },
+      "templates": [
+        "base/CLOSETIPS"
+      ],
+      "desc": "检测关闭提示, x形状关闭",
+      "extraction": "defs"
+    },
+    {
+      "name": "isCompleteDirectly",
+      "source": "assets/config/detect.json",
+      "kind": "text",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.317,
+          0.865,
+          0.62,
+          0.935
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "检测战斗是否直接结束",
+      "extraction": "defs"
+    },
+    {
+      "name": "isDailogue",
+      "line": 156,
+      "kind": "template",
+      "returns": "pos",
+      "params": {
+        "rect": [
+          0.935,
+          0.875,
+          0.975,
+          1
+        ],
+        "threshold": 0.06
+      },
+      "templates": [
+        "base/DIALOGUE"
+      ],
+      "desc": "是否存在对话框",
+      "extraction": "auto"
+    },
+    {
+      "name": "isDataUpdate",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.42,
+          0.4,
+          0.51,
+          0.54
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/UPDATE"
+      ],
+      "desc": "检测是否有补丁更新",
+      "extraction": "defs"
+    },
+    {
+      "name": "isDetails",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.06,
+          0.2,
+          0.45,
+          0.3
+        ],
+        "threshold": 0.02
+      },
+      "templates": [
+        "base/DETAILS"
+      ],
+      "desc": "检测是否在任务详情界面",
+      "extraction": "defs"
+    },
+    {
+      "name": "isEatComfirmation",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.54,
+          0.72,
+          0.766,
+          0.86
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/BATTLECONTINUE"
+      ],
+      "desc": "检测是否有可用苹果",
+      "extraction": "defs"
+    },
+    {
+      "name": "isFirstPassed",
+      "source": "assets/config/detect.json",
+      "kind": "composite",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.5,
+          0.12,
+          0.6,
+          0.42
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "检测战斗是否已经通关过或未开启",
+      "extraction": "defs"
+    },
+    {
+      "name": "isForward",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.78,
+          0.89,
+          1,
+          1
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/BATTLECONTINUE"
+      ],
+      "desc": "检测是否有弹窗继续",
+      "extraction": "defs"
+    },
+    {
+      "name": "isFpDaily",
+      "source": "assets/config/detect.json",
+      "kind": "text",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.41,
+          0.65,
+          0.585,
+          0.785
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "检测是否每日免费友情点",
+      "extraction": "defs"
+    },
+    {
+      "name": "isFpSummon",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.572,
+          0.027,
+          0.634,
+          0.094
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/FPSUMMON"
+      ],
+      "desc": "检测是否在友情点召唤界面",
+      "extraction": "defs"
+    },
+    {
+      "name": "isFree",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.69,
+          0.12,
+          0.85,
+          0.42
+        ],
+        "threshold": 0.02
+      },
+      "templates": [
+        "base/FREE"
+      ],
+      "desc": "检测关卡是否免费（FREE 标志模板匹配）",
+      "extraction": "defs"
+    },
+    {
+      "name": "isFriend",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "pos",
+      "params": {
+        "rect": [
+          0.925,
+          0.24,
+          0.946,
+          1
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/FRIEND",
+        "base/FRIENDEX"
+      ],
+      "desc": "检测助战",
+      "extraction": "defs"
+    },
+    {
+      "name": "isFriendChange",
+      "line": 41,
+      "kind": "partial",
+      "returns": "any",
+      "params": {
+        "rect": null,
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "",
+      "extraction": "manual"
+    },
+    {
+      "name": "isFriendListEnd",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.96,
+          0.94,
+          1,
+          1
+        ],
+        "threshold": 0.1
+      },
+      "templates": [
+        "base/LISTBAR"
+      ],
+      "desc": "检测好友列表是否到达底部",
+      "extraction": "defs"
+    },
+    {
+      "name": "isFriendex",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.925,
+          0.24,
+          0.946,
+          1
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/FRIENDEX"
+      ],
+      "desc": "检测系统助战",
+      "extraction": "defs"
+    },
+    {
+      "name": "isGachaFinish",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.75,
+          0.887,
+          0.885,
+          0.982
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/GACHAFINISH"
+      ],
+      "desc": "检测是否在友情点召唤继续界面",
+      "extraction": "defs"
+    },
+    {
+      "name": "isGameAnnounce",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "pos",
+      "params": {
+        "rect": [
+          0.941,
+          0,
+          1,
+          0.1
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/ANNOUNCE"
+      ],
+      "desc": "检测游戏公告界面",
+      "extraction": "defs"
+    },
+    {
+      "name": "isGoto",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "pos",
+      "params": {
+        "rect": [
+          0.82,
+          0.12,
+          0.86,
+          0.42
+        ],
+        "threshold": 0.02
+      },
+      "templates": [
+        "base/GOTO",
+        "base/GOTO1"
+      ],
+      "desc": "检测是否有前往故事舞台",
+      "extraction": "defs"
+    },
+    {
+      "name": "isGrandAssist",
+      "line": 123,
+      "kind": "template",
+      "returns": "pos_list",
+      "params": {
+        "rect": [
+          0.165,
+          0.23,
+          0.2,
+          1
+        ],
+        "threshold": 0.03
+      },
+      "templates": [
+        "base/GRANDASSIST"
+      ],
+      "desc": "",
+      "extraction": "auto"
+    },
+    {
+      "name": "isGrandDuel",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "pos",
+      "params": {
+        "rect": [
+          0.5,
+          0.125,
+          0.954,
+          1
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/GRANDDUEL"
+      ],
+      "desc": "检测冠位戴冠战入口",
+      "extraction": "defs"
+    },
+    {
+      "name": "isGrandNext",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.14,
+          0.62,
+          0.21,
+          0.815
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/GRANDNEXT"
+      ],
+      "desc": "检测冠位戴冠切换标志",
+      "extraction": "defs"
+    },
+    {
+      "name": "isGuts",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.05,
+          0.03,
+          0.47,
+          0.22
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/GUTS"
+      ],
+      "desc": "检测是否有毅力",
+      "extraction": "defs"
+    },
+    {
+      "name": "isHideTaskico",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.795,
+          0.865,
+          0.84,
+          0.945
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/HIDETASKICO"
+      ],
+      "desc": "检测是否隐藏任务图标",
+      "extraction": "defs"
+    },
+    {
+      "name": "isInformationUpdate",
+      "source": "assets/config/detect.json",
+      "kind": "text",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.2,
+          0.2,
+          0.7,
+          0.7
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "检测是否有从者资料更新弹窗",
+      "extraction": "defs"
+    },
+    {
+      "name": "isInsufficientStormCanisters",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.38,
+          0.72,
+          0.61,
+          0.865
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/BATTLECONTINUE"
+      ],
+      "desc": "检测风暴罐不足",
+      "extraction": "defs"
+    },
+    {
+      "name": "isMainGacha",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.53,
+          0.375,
+          0.72,
+          0.46
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/MAINGACHA"
+      ],
+      "desc": "检测是否在剧情召唤界面",
+      "extraction": "defs"
+    },
+    {
+      "name": "isMaintian",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.44,
+          0.73,
+          0.55,
+          0.83
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/MAINTIAN"
+      ],
+      "desc": "检测是否在维护",
+      "extraction": "defs"
+    },
+    {
+      "name": "isMenu",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.862,
+          0.851,
+          1,
+          0.94
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/MENU"
+      ],
+      "desc": "检测是否在主界面",
+      "extraction": "defs"
+    },
+    {
+      "name": "isMultiStreaks",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "pos",
+      "params": {
+        "rect": [
+          0.05,
+          0.03,
+          0.47,
+          0.22
+        ],
+        "threshold": 0.06
+      },
+      "templates": [
+        "base/MULTISTREAKS1",
+        "base/MULTISTREAKS2"
+      ],
+      "desc": "检测多血条",
+      "extraction": "defs"
+    },
+    {
+      "name": "isNeedFormationServant",
+      "source": "assets/config/detect.json",
+      "kind": "composite",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.055,
+          0.38,
+          0.465,
+          0.45
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "检测是否需要编队",
+      "extraction": "defs"
+    },
+    {
+      "name": "isNetworkError",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.59,
+          0.73,
+          0.72,
+          0.83
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/NETWORKERROR"
+      ],
+      "desc": "检测是否出现网络错误",
+      "extraction": "defs"
+    },
+    {
+      "name": "isNext",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.88,
+          0.825,
+          0.95,
+          0.95
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/NEXT"
+      ],
+      "desc": "检测是否在结算界面",
+      "extraction": "defs"
+    },
+    {
+      "name": "isNextOne",
+      "line": 183,
+      "kind": "template",
+      "returns": "pos",
+      "params": {
+        "rect": [
+          0.14,
+          0,
+          1,
+          0.8
+        ],
+        "threshold": 0.14
+      },
+      "templates": [
+        "base/NEXTONE"
+      ],
+      "desc": "检测是否为下一个任务,返回坐标",
+      "extraction": "auto"
+    },
+    {
+      "name": "isNoFriend",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.175,
+          0.49,
+          0.23,
+          0.55
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/NOFRIEND"
+      ],
+      "desc": "检测是否没有可用好友",
+      "extraction": "defs"
+    },
+    {
+      "name": "isNotFree",
+      "line": 293,
+      "kind": "text",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.5,
+          0.12,
+          0.6,
+          0.42
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "",
+      "extraction": "auto"
+    },
+    {
+      "name": "isNotice",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "pos",
+      "params": {
+        "rect": [
+          0.25,
+          0.6,
+          0.4,
+          0.804
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/NOTICE"
+      ],
+      "desc": "检测是否有弹窗公告",
+      "extraction": "defs"
+    },
+    {
+      "name": "isOption",
+      "line": 179,
+      "kind": "template",
+      "returns": "pos",
+      "params": {
+        "rect": [
+          0.1,
+          0.1,
+          0.25,
+          0.6
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/OPTION"
+      ],
+      "desc": "是否存在对话选项",
+      "extraction": "auto"
+    },
+    {
+      "name": "isOrdealCall",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "pos",
+      "params": {
+        "rect": [
+          0.5,
+          0.125,
+          0.954,
+          1
+        ],
+        "threshold": 0.03
+      },
+      "templates": [
+        "base/ORDEALCALL"
+      ],
+      "desc": "检测熔炉之门",
+      "extraction": "defs"
+    },
+    {
+      "name": "isPopClose",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "pos",
+      "params": {
+        "rect": [
+          0.22,
+          0.73,
+          0.605,
+          0.93
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/POPCLOSE"
+      ],
+      "desc": "检测是否有弹窗关闭按钮",
+      "extraction": "defs"
+    },
+    {
+      "name": "isQuestAP",
+      "line": 254,
+      "kind": "text",
+      "returns": "any",
+      "params": {
+        "rect": [
+          0.61,
+          0.25,
+          0.66,
+          0.42
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "检测是否在任务AP，并返回AP值",
+      "extraction": "auto"
+    },
+    {
+      "name": "isQuestBack",
+      "source": "assets/config/detect.json",
+      "kind": "text",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0,
+          0,
+          0.13,
+          0.1
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "检测是否有返回",
+      "extraction": "defs"
+    },
+    {
+      "name": "isQuestClose",
+      "source": "assets/config/detect.json",
+      "kind": "text",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0,
+          0,
+          0.13,
+          0.1
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "检测是否有关闭",
+      "extraction": "defs"
+    },
+    {
+      "name": "isQuestList",
+      "source": "assets/config/detect.json",
+      "kind": "composite",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.96,
+          0,
+          1,
+          1
+        ],
+        "threshold": 0.1
+      },
+      "templates": [
+        "base/LISTBAR",
+        "base/LISTBARINV"
+      ],
+      "desc": "检测是否有滑动条列表",
+      "extraction": "defs"
+    },
+    {
+      "name": "isQuestListEnd",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.96,
+          0.78,
+          1,
+          0.83
+        ],
+        "threshold": 0.1
+      },
+      "templates": [
+        "base/LISTBAR"
+      ],
+      "desc": "检测任务列表是否到达底部",
+      "extraction": "defs"
+    },
+    {
+      "name": "isQuestOPen",
+      "source": "assets/config/detect.json",
+      "kind": "text",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.6,
+          0.12,
+          1,
+          0.37
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "检测是否开放",
+      "extraction": "defs"
+    },
+    {
+      "name": "isRedDot",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "pos",
+      "params": {
+        "rect": [
+          0,
+          0,
+          1,
+          0.85
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/REDDOT"
+      ],
+      "desc": "检测是否有红点",
+      "extraction": "defs"
+    },
+    {
+      "name": "isSkip",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "pos",
+      "params": {
+        "rect": [
+          0.877,
+          0.013,
+          0.992,
+          0.1
+        ],
+        "threshold": 0.02
+      },
+      "templates": [
+        "base/SKIP",
+        "base/CANTSKIP"
+      ],
+      "desc": "检测是否存在跳过按钮（SKIP/CANTSKIP 双模板择一匹配）",
+      "extraction": "defs"
+    },
+    {
+      "name": "isSpecialDropRainbowBox",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.747,
+          0.002,
+          0.774,
+          0.056
+        ],
+        "threshold": 0.1
+      },
+      "templates": [
+        "base/RAINBOW"
+      ],
+      "desc": "检测是否有特殊掉落(彩虹箱)",
+      "extraction": "defs"
+    },
+    {
+      "name": "isSpecialDropSuspended",
+      "line": 92,
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.004,
+          0.019,
+          0.022,
+          0.095
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/CLOSE"
+      ],
+      "desc": "检测礼装掉落是否暂停（命中时保存现场截图 SpecialDrop_*）",
+      "extraction": "auto"
+    },
+    {
+      "name": "isTerminal",
+      "source": "assets/config/detect.json",
+      "kind": "text",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0,
+          0,
+          0.13,
+          0.1
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "检测是否在终端界面",
+      "extraction": "defs"
+    },
+    {
+      "name": "isTheWarehouseFull",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.38,
+          0.6,
+          0.61,
+          0.715
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/BATTLECONTINUE"
+      ],
+      "desc": "检测仓库已满",
+      "extraction": "defs"
+    },
+    {
+      "name": "isTiamat",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "pos",
+      "params": {
+        "rect": null,
+        "threshold": 0.15
+      },
+      "templates": [
+        "base/TIAMAT"
+      ],
+      "desc": "检测是否有提亚马特",
+      "extraction": "defs"
+    },
+    {
+      "name": "isTurnBegin",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.9,
+          0.85,
+          0.98,
+          0.98
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/ATTACK"
+      ],
+      "desc": "检测是否回合开始",
+      "extraction": "defs"
+    },
+    {
+      "name": "isUpdate",
+      "source": "assets/config/detect.json",
+      "kind": "template",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.55,
+          0.735,
+          0.76,
+          0.83
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/BATTLECONTINUE"
+      ],
+      "desc": "检测是否出现更新",
+      "extraction": "defs"
+    },
+    {
+      "name": "isUseTeapot",
+      "line": 277,
+      "kind": "composite",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.66,
+          0.895,
+          0.72,
+          0.98
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/ON",
+        "base/OFF"
+      ],
+      "desc": "是否使用茶壶",
+      "extraction": "auto"
+    },
+    {
+      "name": "isfreeDaily",
+      "source": "assets/config/detect.json",
+      "kind": "text",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.26,
+          0.67,
+          0.44,
+          0.79
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "检测是否每日免费一抽",
+      "extraction": "defs"
+    },
+    {
+      "name": "optionBars",
+      "line": 160,
+      "kind": "partial",
+      "returns": "any",
+      "params": {
+        "rect": null,
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "选项高亮条的纵向中心（1280×720 像素坐标，升序）\n\n与 isOption 同一模板/ROI/阈值，但返回全部条而非单个最佳点；\n行框筛选据此判断哪些 OCR 行属于选项（§16.7）",
+      "extraction": "manual"
+    },
+    {
+      "name": "setTeapot",
+      "line": 286,
+      "kind": "composite",
+      "returns": "pos_list",
+      "params": {
+        "rect": [
+          0.3,
+          0.5,
+          0.72,
+          0.72
+        ],
+        "threshold": 0.05
+      },
+      "templates": [
+        "base/OFF",
+        "base/ON"
+      ],
+      "desc": "返回开关坐标",
+      "extraction": "auto"
+    },
+    {
+      "name": "setupFriend",
+      "line": 38,
+      "kind": "partial",
+      "returns": "any",
+      "params": {
+        "rect": null,
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "",
+      "extraction": "manual"
+    },
+    {
+      "name": "waitMotinStable",
+      "line": 43,
+      "kind": "partial",
+      "returns": "any",
+      "params": {
+        "rect": null,
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "等待画面静止\n\n等待检测区域静止，用于判断动画是否结束。\n使用协程 _asyncImageStable 检测画面变化。\n\n参数:\n    timeout: 超时时间（秒），默认10秒\n\n返回:\n    bool: 成功等到静止返回 True，超时返回 False",
+      "extraction": "manual"
+    }
+  ]
+}

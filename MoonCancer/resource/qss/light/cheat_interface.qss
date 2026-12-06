@@ -1,0 +1,16 @@
+/* Cancer/Alter/Eisyou 界面：亚克力水印背景
+   其余控件样式由 qfluentwidgets 各自的样式表接管 */
+/* 页面内容容器透明：祖先样式表激活时，普通 QWidget 容器
+   （内容 view/滚动视口）需要显式透明背景才能透出水印 */
+QWidget {
+    background-color: transparent;
+}
+
+QScrollArea {
+    background-image: url(:/imagesUI/Emblem.png);
+    background-repeat: no-repeat;
+    background-position: center;
+    background-attachment: fixed;
+    background-color: transparent;
+    border: none;
+}

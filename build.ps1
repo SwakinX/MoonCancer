@@ -1,0 +1,149 @@
+﻿$OutputEncoding = [System.Text.Encoding]::UTF8
+# 定义常量
+$buildDir = "build"
+$MoonCancerDistPath = "$buildDir\MoonCancer.dist"
+$MoonCancerPyPath = "MoonCancer\main.py"
+$iconPath = "MoonCancer\resource\imagesUI\BB.ico"
+$toastPath = ".venv\Lib\site-packages\pyqttoast"
+$openvinoLibsPath = ".venv\Lib\site-packages\openvino\libs"
+$rapidocrYamlPath = ".venv\Lib\site-packages\rapidocr\*.yaml"
+
+# --- Nuitka 包含/排除配置（--include-module / --nofollow-import-to），修改此处即可 ---
+# 强制包含：rapidocr 为 PEP 562 懒加载包，需显式包含 rapidocr.main 等入口，否则运行时 import_module 报 ModuleNotFoundError
+$includeModules = @(
+        'asyncio', 'PIL', 'PySide6', 'cv2', 'edge_tts', 'numpy', 'qfluentwidgets',
+        'requests', 'shapely', 'sounddevice', 'soundfile', 'tqdm', 'yaml', 'regex', 'idna',
+        'rapidocr', 'rapidocr.main', 'rapidocr.inference_engine.onnxruntime', 'rapidocr.inference_engine.openvino'
+) -join ','
+# 排除-rapidocr：未安装且不会用到的推理后端
+$nofollowRapidocr = @(
+        'rapidocr.inference_engine.paddle', 'rapidocr.inference_engine.pytorch',
+        'rapidocr.inference_engine.tensorrt', 'rapidocr.inference_engine.mnn', 'rapidocr._version'
+) -join ','
+# 排除-通用：测试/文档/示例、pywin32 事件日志
+$nofollowMisc = @(
+        'tests', 'docs', 'examples', 'demos', '__pycache__', '*.tests', '*.docs', '*.examples',
+        'win32evtlogutil'
+) -join ','
+# 排除-aiohttp：只保留客户端能力，去掉 web 服务端子模块
+$nofollowAiohttp = @(
+        'aiohttp.web', 'aiohttp.web_app', 'aiohttp.web_exceptions', 'aiohttp.web_fileresponse',
+        'aiohttp.web_log', 'aiohttp.web_middlewares', 'aiohttp.web_protocol', 'aiohttp.web_request',
+        'aiohttp.web_response', 'aiohttp.web_routedef', 'aiohttp.web_runner', 'aiohttp.web_server',
+        'aiohttp.web_urldispatcher', 'aiohttp.web_ws', 'aiohttp.worker'
+) -join ','
+
+try {
+        # 读取版本号
+        # 版本唯一权威源：MoonCancer/common/const.py 的 __semver__（version.ini 由构建生成，不入库）
+        $constContent = Get-Content -Path "MoonCancer\common\const.py" -Raw
+        if ($constContent -match '(?m)^\s*__semver__ = "([\d\.]+)"\s*$') {
+                $versionNumber = $Matches[1]
+        }
+        else {
+                throw "未找到有效的版本号。"
+        }
+        
+        # 生成 Qt 资源：先编译翻译，再由 qrc 生成 resource.py（resource.py 不入库）
+        Write-Output "编译翻译资源..."
+        uv run --no-dev python devTools\update_i18n.py --release
+        if ($LASTEXITCODE -ne 0) {
+                throw "翻译编译失败。"
+        }
+        Write-Output "生成 Qt 资源..."
+        uv run --no-dev python devTools\generate_resource.py
+        if ($LASTEXITCODE -ne 0) {
+                throw "Qt 资源生成失败。"
+        }
+
+        # 使用 Nuitka 编译 Python 脚本（包含/排除列表见文件开头的变量定义）
+        Write-Output "开始编译"
+        uv run --no-dev  --group build -m nuitka --msvc=latest --standalone --include-windows-runtime-dlls=yes --windows-console-mode=attach --remove-output --windows-icon-from-ico=$iconPath --output-dir=$buildDir --include-data-files=$rapidocrYamlPath=rapidocr/ --assume-yes-for-downloads --windows-uac-admin --enable-plugin=pyside6 --include-module=$includeModules --nofollow-import-to=$nofollowRapidocr --nofollow-import-to=$nofollowMisc --nofollow-import-to=$nofollowAiohttp --company-name=SwakinX --product-name=MoonCancer --file-description="MoonCancer BB亲小助手" --file-version=$versionNumber --product-version=$versionNumber --copyright=Swakin --trademarks=SwakinX --main=$MoonCancerPyPath
+        if ($LASTEXITCODE -ne 0) {
+                Copy-Item -Path nuitka-crash-report.xml -Destination $buildDir -Force 
+                throw "Nuitka 编译失败。"
+        }
+        # 如果成功编译，继续执行后续操作
+        Write-Output "编译成功，开始清理文件..."
+        $dllFilesToRemove = @(
+                "$MoonCancerDistPath\cv2\*.dll",
+                "$MoonCancerDistPath\qt6pdf.dll",
+                "$MoonCancerDistPath\qt6network.dll",
+                # qt6datavisualization/QtNetwork 全依赖树无导入方（qtpy 兼容层也未进包），连同 .pyd 一并删除
+                "$MoonCancerDistPath\qt6datavisualization.dll",
+                "$MoonCancerDistPath\PySide6\QtDataVisualization.pyd",
+                "$MoonCancerDistPath\PySide6\QtNetwork.pyd"
+        )
+        foreach ($dllFile in $dllFilesToRemove) {
+                Remove-Item -Path $dllFile -Force -ErrorAction SilentlyContinue
+        }
+        # 创建 openvino 目录清理
+        Write-Output "开始清理 openvino 目录..."
+        $openvinoLibsDistPath = Join-Path -Path $MoonCancerDistPath -ChildPath "openvino\libs"
+        $openvinoFrontendDistPath = Join-Path -Path $MoonCancerDistPath -ChildPath "openvino\frontend"
+        $openvinoFiles = @(
+                'openvino.dll',
+                'openvino_intel_cpu_plugin.dll',
+                'openvino_onnx_frontend.dll',
+                'tbb12.dll',
+                'tbbbind_2_5.dll',
+                'tbbmalloc.dll'
+        )
+        # 清理并重新创建 libs 目录，只保留指定文件
+        if (Test-Path $openvinoLibsDistPath) {
+                Remove-Item -Path $openvinoLibsDistPath -Recurse -Force
+        }
+        New-Item -ItemType Directory -Path $openvinoLibsDistPath -Force | Out-Null
+        foreach ($file in $openvinoFiles) {
+                $sourceFilePath = Join-Path -Path $openvinoLibsPath -ChildPath $file
+                $destinationFilePath = Join-Path -Path $openvinoLibsDistPath -ChildPath $file
+                Copy-Item -Path $sourceFilePath -Destination $destinationFilePath -Force 
+        }
+        # 清理 frontend 目录，只保留 tensorflow 文件夹
+        if (Test-Path $openvinoFrontendDistPath) {
+                Get-ChildItem -Path $openvinoFrontendDistPath -Directory | Where-Object { $_.Name -ne 'tensorflow' } | Remove-Item -Recurse -Force
+                Get-ChildItem -Path $openvinoFrontendDistPath -File | Remove-Item -Force
+        }
+
+        # Write-Output "开始复制文件..."
+        
+        # 复制 pyqttoast 目录
+        Write-Output "开始复制 pyqttoast 目录..."
+        New-Item -ItemType Directory -Path "$MoonCancerDistPath\pyqttoast" -Force 
+        Copy-Item -Path "$toastPath\css" -Destination "$MoonCancerDistPath\pyqttoast\css" -Recurse -Force 
+        Copy-Item -Path "$toastPath\icons" -Destination "$MoonCancerDistPath\pyqttoast\icons" -Recurse -Force 
+
+        # 构建流程生成 version.ini（updater 运行时读取；派生自 const.__semver__，不入库）
+        Set-Content -Path (Join-Path $buildDir "version.ini") -Value "version=$versionNumber" -Encoding ascii
+
+        # 复制 assets 文件夹
+        # Write-Output "开始复制 assets 文件夹..."
+        # Copy-Item -Path $assetsPath -Destination $buildDir -Recurse -Force 
+
+        # 重命名目录
+        Write-Output "开始重命名目录..."
+        Rename-Item -Path $MoonCancerDistPath -NewName "app" 
+
+        # 可选：生成本地安装版（需要 Inno Setup 6；CI 在下载启动器/更新器后单独生成）
+        $launcherExe = Join-Path $buildDir "MoonCancer.exe"
+        $updaterExe = Join-Path $buildDir "Updater.exe"
+        $isccPath = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+        if ((Test-Path $launcherExe) -and (Test-Path $updaterExe) -and (Test-Path $isccPath)) {
+                Write-Output "开始生成安装版..."
+                try {
+                        & (Join-Path $PSScriptRoot "installer\build_installer.ps1") -Version $versionNumber -BuildDir (Join-Path $PSScriptRoot $buildDir) | Out-Host
+                }
+                catch {
+                        Write-Warning "安装版生成失败: $_"
+                }
+        }
+        else {
+                Write-Output "跳过安装版：缺少 MoonCancer.exe / Updater.exe 或未安装 Inno Setup 6。"
+        }
+
+        Write-Output "构建完成。"
+}
+catch {
+        Write-Output "编译或构建过程中发生错误: $_"
+        exit 1
+}

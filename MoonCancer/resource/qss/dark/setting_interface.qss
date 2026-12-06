@@ -1,0 +1,18 @@
+SettingInterface, #scrollWidget {
+    background-color: transparent;
+}
+
+QScrollArea {
+    border: none;
+    background-color: transparent;
+}
+
+
+/* 标签 */
+QLabel#settingLabel {
+    font-family: 'Microsoft YaHei Light', 'Microsoft YaHei', '微软雅黑';
+    font-size: 33px;
+    background-color: transparent;
+    color: white;
+}
+

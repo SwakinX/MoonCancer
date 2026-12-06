@@ -1,0 +1,118 @@
+{
+    "version": 1,
+    "roles": [
+        {
+            "name": "达·芬奇",
+            "aliases": ["莱昂纳多·达·芬奇", "达芬奇"],
+            "voice": "台湾女声，温柔"
+        },
+        {
+            "name": "希翁",
+            "aliases": ["希翁2", "希翁_cutin", "演出用_希翁"],
+            "voice": "台湾女声，轻快"
+        },
+        {
+            "name": "迦摩",
+            "aliases": ["迦摩_cutin", "I：迦摩"],
+            "voice": "成男声音，沉稳"
+        },
+        {
+            "name": "戈尔德鲁夫",
+            "aliases": ["戈尔德鲁夫＆工作人员", "戈尔德鲁夫&工作人员"],
+            "voice": "台湾男声，温和"
+        },
+        {
+            "name": "Meltryllis",
+            "aliases": ["Meltryllis_cutin"],
+            "voice": "成女声音，自然"
+        },
+        {
+            "name": "玛修",
+            "aliases": ["玛修·基列莱特"],
+            "voice": "少女声音，甜美"
+        },
+        {
+            "name": "福尔摩斯",
+            "aliases": [],
+            "voice": "成男声音，沉稳"
+        },
+        {
+            "name": "BB",
+            "aliases": [],
+            "voice": "台湾女声，轻快"
+        },
+        {
+            "name": "贞德·Alter",
+            "aliases": [],
+            "voice": "成女声音，自然"
+        },
+        {
+            "name": "圣诞Alter",
+            "aliases": [],
+            "voice": "台湾女声，轻快"
+        },
+        {
+            "name": "穆尼尔",
+            "aliases": ["金格尔·阿贝尔·穆尼尔"],
+            "voice": "台湾男声，温和"
+        },
+        {
+            "name": "凯妮斯",
+            "aliases": [],
+            "voice": "辽宁女声，爽朗"
+        },
+        {
+            "name": "尼莫",
+            "aliases": [],
+            "voice": "成男声音，沉稳"
+        },
+        {
+            "name": "拉妮-R",
+            "aliases": ["拉妮－Ｒ"],
+            "voice": "幼男声音，童稚"
+        },
+        {
+            "name": "罗宾汉",
+            "aliases": [],
+            "voice": "少男声音，活泼"
+        },
+        {
+            "name": "崔斯坦",
+            "aliases": [],
+            "voice": "成男声音，温和"
+        },
+        {
+            "name": "杰罗尼莫",
+            "aliases": [],
+            "voice": "成男声音，温和"
+        },
+        {
+            "name": "高文",
+            "aliases": [],
+            "voice": "成男声音，沉稳"
+        },
+        {
+            "name": "阿愈丝",
+            "aliases": [],
+            "voice": "少女声音，甜美"
+        },
+        {
+            "name": "Passionlip",
+            "aliases": [],
+            "voice": "少女声音，甜美"
+        },
+        {
+            "name": "铃鹿",
+            "aliases": ["铃鹿御前"],
+            "voice": "少女声音，甜美"
+        }
+    ],
+    "labels": [
+        {"name": "御主", "voice": "成男声音，沉稳"},
+        {"name": "旁白", "voice": "成女声音，自然"},
+        {"name": "？？？", "voice": "台湾女声，轻快"},
+        {"name": "记录者", "voice": "成男声音，温和"},
+        {"name": "广播语音", "voice": "台湾女声，轻快"},
+        {"name": "龙套们", "voice": "成男声音，温和"}
+    ]
+}

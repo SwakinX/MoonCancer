@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "predicates": {
+    "isQuestOPen": {
+      "recognition": { "algorithm": "OCR", "expected": ["後開放"] }
+    }
+  }
+}

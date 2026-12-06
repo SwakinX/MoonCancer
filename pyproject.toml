@@ -1,0 +1,69 @@
+[project]
+name = "MoonCancer"
+version = "3.0.0"
+description = "MoonCancer BB亲小助手"
+readme = "README.md"
+license = "AGPL-3.0-or-later"
+requires-python = ">=3.10"
+dependencies = [
+    "psutil",
+    "requests",
+    "numpy",
+    "opencv-contrib-python",
+    "pywin32",
+    "rapidocr>=3.10.0",
+    "openvino>=2026.0.0",
+    "PySide6<=6.10.0",
+    "PySide6-Fluent-Widgets==1.11.2",
+    "pymem[speed]>=1.14.0",
+    "regex",
+    "soundfile",
+    "sounddevice",
+    "edge-tts>=7.3.1",
+    "onnxruntime",
+    "pyqttoast-enhanced",
+]
+
+[tool.uv]
+environments = ["sys_platform == 'win32'"]
+
+[[tool.uv.index]]
+url = "https://mirrors.aliyun.com/pypi/simple"
+default = true
+
+[dependency-groups]
+dev = [
+    "ruff>=0.14",
+    "mypy>=1.10",
+    "pytest>=8.0",
+]
+build = [
+    "nuitka>=4.0.8",
+]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 160
+extend-exclude = ["build", "MoonCancer/scripts/device/fastcap", "MoonCancer/resource/resource.py"]
+
+[tool.ruff.lint]
+# 只 gate pyflakes 类真错误（F）：未定义名（F821）、未用导入（F401）、重复定义
+# （F811）、未用变量（F841）、f-string 占位符缺失（F541）——「编译过、运行才炸」
+# 一类的错误在提交前拦截。E701/E702/E401/E402 等密集单行风格是本库既有风格，
+# 不 gate；有意副作用的导入用 # noqa: F401 标注。
+select = ["F"]
+
+[tool.ruff.lint.per-file-ignores]
+# emulator_manager 包的 __init__ 是重导出枢纽（SimulatorManager/MuMuManager/LDManager/LDPlayerInfo）
+"MoonCancer/scripts/emulator_manager/__init__.py" = ["F401"]
+# regions.py 导入的区域常量由 gen_detect_meta.py 静态解析，运行期不直接引用
+"MoonCancer/scripts/detect/regions.py" = ["F401"]
+
+[tool.mypy]
+# 渐进接入：仅声明配置与排除项，暂不作为 CI gate；本地 `uv run mypy MoonCancer` 抽查。
+# 生成物/草稿与 devTools 不检查；新模块补齐注解后逐步收紧 strict 选项。
+files = ["MoonCancer"]
+exclude = ['MoonCancer/resource/resource\.py', 'MoonCancer/test\.py']
+ignore_missing_imports = true
+check_untyped_defs = false
+warn_unused_ignores = false

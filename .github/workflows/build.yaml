@@ -1,0 +1,188 @@
+name: Build Windows Executable
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ignore_version:
+        description: "无视版本检查（标签已存在也强制构建）"
+        type: boolean
+        default: false
+
+jobs:
+  check:
+    runs-on: windows-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      should_build: ${{ steps.version.outputs.should_build }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Ruff lint（pyflakes 类真错误，未定义名等在构建前拦截）
+        run: uv run ruff check MoonCancer devTools
+
+      - name: Check version
+        id: version
+        run: |
+          # 版本唯一权威源：const.__semver__（version.ini 由构建生成，不入库）
+          $constContent = Get-Content -Path "MoonCancer\common\const.py" -Raw
+          if ($constContent -match '(?m)^\s*__semver__ = "([\d\.]+)"\s*$') {
+            $versionNumber = $Matches[1]
+            $tagName = "v$versionNumber"
+            Add-Content -Path $env:GITHUB_OUTPUT -Value "tag=$tagName"
+            $tagExists = git tag -l $tagName 2>$null
+            if ($tagExists) {
+                Write-Output "标签 $tagName 已存在，跳过编译。"
+                Add-Content -Path $env:GITHUB_OUTPUT -Value "should_build=false"
+            } else {
+                Write-Output "开始编译。"
+                Add-Content -Path $env:GITHUB_OUTPUT -Value "should_build=true"
+            }
+          }
+          else {
+            throw "未找到有效的版本号。"
+          }
+
+  build:
+    runs-on: windows-latest
+    needs: [check]
+    if: needs.check.outputs.should_build == 'true' || (github.event_name == 'workflow_dispatch' && github.event.inputs.ignore_version == 'true')
+    strategy:
+      matrix:
+        platform: [x64]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Cache Nuitka
+        uses: actions/cache@v4
+        id: nuitka-cache
+        with:
+          path: |
+            ~\AppData\Local\Nuitka
+          key: ${{ runner.os }}-nuitka-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-nuitka-
+
+      - name: 安装 uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          prune-cache: false
+          ignore-nothing-to-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: 安装环境
+        run: |
+          $maxRetries = 3
+          $retryCount = 0
+          $success = $false
+          .github\getInfo.ps1
+          while ($retryCount -lt $maxRetries -and -not $success) {
+            uv sync --no-dev --group build
+            if ($LASTEXITCODE -eq 0) {
+              $success = $true
+              Write-Output "安装成功"
+            } else {
+              $retryCount++
+              Write-Warning "安装失败，第 $retryCount 次重试..."
+              if ($retryCount -eq $maxRetries) {
+                Write-Error "达到最大重试次数，安装失败"
+                exit 1
+              }
+              Start-Sleep -Seconds 10
+            }
+          }
+
+      - name: Build with Nuitka
+        id: build
+        shell: pwsh
+        run: |
+          cd ${{ github.workspace }}
+          uv run devTools\replace.py
+          .\build.ps1
+          Get-ChildItem -Path build 
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "buildPath=${{ github.workspace }}\build"
+
+      - name: Download latest Launcher and Updater
+        if: steps.build.outcome == 'success'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Launcher/Updater 不再随仓库分发，从各自仓库的最新 Release 获取
+          $targets = @(
+                  @{ repo = 'SwakinX/MoonCancerLauncher'; dest = 'build\MoonCancer.exe' },
+                  @{ repo = 'SwakinX/MoonCancerUpdater'; dest = 'build\Updater.exe' }
+          )
+          foreach ($t in $targets) {
+                  Write-Output "下载最新 Release: $($t.repo)"
+                  $tmp = Join-Path $env:RUNNER_TEMP ([System.IO.Path]::GetRandomFileName())
+                  New-Item -ItemType Directory -Path $tmp -Force | Out-Null
+                  gh release download --repo $t.repo --dir $tmp --pattern '*.exe' --clobber
+                  if ($LASTEXITCODE -ne 0) { throw "从 $($t.repo) 下载最新 Release 失败" }
+                  $exe = Get-ChildItem -Path $tmp -Filter '*.exe' | Select-Object -First 1
+                  if (-not $exe) { throw "$($t.repo) 最新 Release 中未找到 exe 资产" }
+                  New-Item -ItemType Directory -Path (Split-Path $t.dest) -Force | Out-Null
+                  Move-Item -Path $exe.FullName -Destination $t.dest -Force
+                  Remove-Item -Path $tmp -Recurse -Force
+                  # $exe 指向的临时文件已被删除，改从最终位置取大小
+                  Write-Output "已就位: $($t.dest) ($([math]::Round((Get-Item $t.dest).Length / 1KB)) KB)"
+          }
+
+      - name: Zip build directory
+        if: success() && needs.check.outputs.tag != ''
+        run: |
+          cd ${{ github.workspace }}
+          $zipName = "MoonCancer_${{ matrix.platform }}_${{ needs.check.outputs.tag }}.7z"
+          $zipPath = "${{ steps.build.outputs.buildPath }}"
+          try {
+            7z a -t7z $zipName $zipPath/*
+            }
+          catch {
+            if (!(Get-Module -Name 7Zip4Powershell -ListAvailable)) {
+              Install-Module -Name 7Zip4Powershell -Force -Scope CurrentUser;
+            }
+            Compress-7Zip -ArchiveFileName $zipName -Path $zipPath -CompressionLevel Ultra;
+          }
+          Get-ChildItem
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "zipPath=$zipName"
+        id: zip
+
+      - name: Build installer
+        id: installer
+        if: success() && needs.check.outputs.tag != ''
+        shell: pwsh
+        run: |
+          $version = "${{ needs.check.outputs.tag }}".TrimStart('v')
+          $setup = .\installer\build_installer.ps1 -Version $version -BuildDir "${{ github.workspace }}\build"
+          if (-not (Test-Path $setup)) { throw "安装包未生成: $setup" }
+          Write-Output "安装包: $setup"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "setupPath=$setup"
+
+      - name: Create Release
+        if: success() && needs.check.outputs.tag != ''
+        uses: ncipollo/release-action@v1
+        with:
+          tag: ${{ needs.check.outputs.tag }}
+          name: Release ${{ needs.check.outputs.tag }}
+          generateReleaseNotes: true
+          artifacts: |
+            ${{ steps.zip.outputs.zipPath }}
+            ${{ steps.installer.outputs.setupPath }}
+          draft: false
+          prerelease: false
+          allowUpdates: true
+          replacesArtifacts: true
+          token: ${{ secrets.TOKEN }}
+          
+

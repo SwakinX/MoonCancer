@@ -1,0 +1,9 @@
+/* 标题栏配置标签：透明融入标题栏（覆写库 TAB_VIEW 的视口背景与边框） */
+QScrollArea {
+    background: transparent;
+    border: none;
+}
+
+#view {
+    background: transparent;
+}

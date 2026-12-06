@@ -1,0 +1,986 @@
+{
+    "version": "1.0.8",
+    "files": [
+        {
+            "path": "config/config.yaml",
+            "size": 4420,
+            "md5": "d918d4c3d9be93b15b22600d1afd4a8b"
+ 
+        },
+        {
+            "path": "images/addfriend.png",
+            "size": 4053,
+            "md5": "4baccb46505db06dc86fbf0e228d97d9"
+        },
+        {
+            "path": "images/announce.png",
+            "size": 5319,
+            "md5": "5202fe6a4b19cb4b3c94310610aa7b90"
+        },
+        {
+            "path": "images/apempty.png",
+            "size": 8369,
+            "md5": "697833a97d64f0d57be0b0141e4d19d8"
+        },
+        {
+            "path": "images/attack.png",
+            "size": 4943,
+            "md5": "4e498df0f4f1c6d95fe3eea6a87c3a54"
+        },
+        {
+            "path": "images/attackback.png",
+            "size": 6835,
+            "md5": "b35a92f645fb67ef3e955e4547a647b2"
+        },
+        {
+            "path": "images/back.png",
+            "size": 5843,
+            "md5": "8021c85e7d9c56843017723898ace54c"
+        },
+        {
+            "path": "images/battlebegin.png",
+            "size": 13593,
+            "md5": "209a324b4dc52a786fe43811ef6a2fbf"
+        },
+        {
+            "path": "images/battlecontinue.png",
+            "size": 6756,
+            "md5": "6c7daad5051fd0ea879ddf1db52cadf9"
+        },
+        {
+            "path": "images/chaldeadoor.png",
+            "size": 6336,
+            "md5": "b4e200d1beab9664961611fed9bc753f"
+        },
+        {
+            "path": "images/choosefriend.png",
+            "size": 10632,
+            "md5": "2012c049e6e367dc8db7638f17a3e36f"
+        },
+        {
+            "path": "images/close.png",
+            "size": 2347,
+            "md5": "b5fc87a380f6d9050812d00fea9e5af6"
+        },
+        {
+            "path": "images/closetips.png",
+            "size": 8721,
+            "md5": "e3d1faa06a35630573e781c3bb71b082"
+        },
+        {
+            "path": "images/details.png",
+            "size": 9331,
+            "md5": "7fccd43f3454fd1047df78ec85122b41"
+        },
+        {
+            "path": "images/dialogue.png",
+            "size": 2807,
+            "md5": "7a9ce27da0cbfcc2fa2313faa7ddf006"
+        },
+        {
+            "path": "images/fpsummon.png",
+            "size": 6878,
+            "md5": "7880c664f1228c42cdefa9e2b220dc85"
+        },
+        {
+            "path": "images/free.png",
+            "size": 4400,
+            "md5": "c9dbe8137cccc5fd2f1c62fa8f72674f"
+        },
+        {
+            "path": "images/friend.png",
+            "size": 698,
+            "md5": "ef637df89eea12b1f58b4550a9b6cf73"
+        },
+        {
+            "path": "images/friendex.png",
+            "size": 1429,
+            "md5": "46949f2c49c12799c91f0eba2df55d1b"
+        },
+        {
+            "path": "images/gachafinish.png",
+            "size": 12689,
+            "md5": "09a466355d359d639e7a2d81672169ac"
+        },
+        {
+            "path": "images/goto.png",
+            "size": 3227,
+            "md5": "2e2f2402dfe72937d97781752c1c9302"
+        },
+        {
+            "path": "images/goto1.png",
+            "size": 3060,
+            "md5": "94eea3f7a1df5bab341627aa32a44c81"
+        },
+        {
+            "path": "images/grandduel.png",
+            "size": 9946,
+            "md5": "6626ad33f7be1feb6b60dd2d9fc018dd"
+        },
+        {
+            "path": "images/grandnext.png",
+            "size": 8864,
+            "md5": "d9a65c7caf7e1003f67a03c42c6a508f"
+        },
+        {
+            "path": "images/guts.png",
+            "size": 1188,
+            "md5": "d3d9f1d651f99fbf8446ab63109a54fe"
+        },
+        {
+            "path": "images/hidetaskico.png",
+            "size": 4593,
+            "md5": "187e09277b0eeec2e6f102d5eb7f8080"
+        },
+        {
+            "path": "images/line.png",
+            "size": 2826,
+            "md5": "dc75222ac36c3d01156b251b2bbe9ec2"
+        },
+        {
+            "path": "images/listbar.png",
+            "size": 1683,
+            "md5": "835f7274965cc1ec39413cee1ae6d139"
+        },
+        {
+            "path": "images/listbarinv.png",
+            "size": 1728,
+            "md5": "145aeed3c14ef52149cc598d072dc73b"
+        },
+        {
+            "path": "images/maingacha.png",
+            "size": 19588,
+            "md5": "49462406d14164f5d44680edbee34f48"
+        },
+        {
+            "path": "images/menu.png",
+            "size": 8173,
+            "md5": "56c4621398ba89e42ef429b0de5ed513"
+        },
+        {
+            "path": "images/multistreaks1.png",
+            "size": 670,
+            "md5": "4399c11267d8cd109be51664c547e2ec"
+        },
+        {
+            "path": "images/multistreaks2.png",
+            "size": 483,
+            "md5": "f4f135624b1ec55df1c13ec711162131"
+        },
+        {
+            "path": "images/next.png",
+            "size": 4221,
+            "md5": "b98733873acece5dc81e7af5839531df"
+        },
+        {
+            "path": "images/nextone.png",
+            "size": 3039,
+            "md5": "43d439dd57fd6d6c311a4b60fa3b9349"
+        },
+        {
+            "path": "images/nofriend.png",
+            "size": 1118,
+            "md5": "024951b81c9ee977d1d3e8491d9b51eb"
+        },
+        {
+            "path": "images/notice.png",
+            "size": 581,
+            "md5": "02350cb61a12de3696d77113a3e2a929"
+        },
+        {
+            "path": "images/option.png",
+            "size": 3014,
+            "md5": "002e793eb28e6ecc8ef65d7a6b9d8936"
+        },
+        {
+            "path": "images/ordealcall1.png",
+            "size": 5702,
+            "md5": "eda3ce620a58dc79c0dfb9a1399bac30"
+        },
+        {
+            "path": "images/ordealcall2.png",
+            "size": 5951,
+            "md5": "0d223ca87beefd637ca981acb0720e14"
+        },
+        {
+            "path": "images/rainbow.png",
+            "size": 1291,
+            "md5": "1e34cf4cb76de3c0484aafcfe48052c4"
+        },
+        {
+            "path": "images/reddot.png",
+            "size": 3060,
+            "md5": "2d36911df82008ca341697c02716d331"
+        },
+        {
+            "path": "images/reisouanchor.png",
+            "size": 5052,
+            "md5": "b2714e00625e52aac53a4244132b30a6"
+        },
+        {
+            "path": "images/stormcanister.png",
+            "size": 1233,
+            "md5": "ee419575559014cb221859d766ac7f63"
+        },
+        {
+            "path": "images/teamindex.png",
+            "size": 1111,
+            "md5": "5264981c33bfd31400de12edc2980a05"
+        },
+        {
+            "path": "images/tiamat.png",
+            "size": 15148,
+            "md5": "d96ab1be664fa1fd988b84fd080ffb51"
+        },
+        {
+            "path": "images/update.png",
+            "size": 10154,
+            "md5": "672fd568d7a12af869bc8b1f6a7ed393"
+        },
+        {
+            "path": "images/cn/cantskip.png",
+            "size": 10921,
+            "md5": "2d57d10dc81d62cadb00917e264003f8"
+        },
+        {
+            "path": "images/cn/defeated.png",
+            "size": 9318,
+            "md5": "67588660018cc93791fd00ad6f6babe0"
+        },
+        {
+            "path": "images/cn/grandassist.png",
+            "size": 1478,
+            "md5": "c26e0d88dfa9fe62aeea86f100c9f6d2"
+        },
+        {
+            "path": "images/cn/maintian.png",
+            "size": 6388,
+            "md5": "485c2604d8ab018305e677c46d536931"
+        },
+        {
+            "path": "images/cn/networkerror.png",
+            "size": 5987,
+            "md5": "33e3f83af9758afe1bb663e3ba92b6d5"
+        },
+        {
+            "path": "images/cn/off.png",
+            "size": 6074,
+            "md5": "db358e19fbedb6392b1db80ff5e64058"
+        },
+        {
+            "path": "images/cn/on.png",
+            "size": 5069,
+            "md5": "04bb65fa833c8a610ea8cb17887bc643"
+        },
+        {
+            "path": "images/cn/ordealcall.png",
+            "size": 14312,
+            "md5": "cf234a7a0ca5b14fa839b96aca2d92f2"
+        },
+        {
+            "path": "images/cn/popclose.png",
+            "size": 17061,
+            "md5": "c77086bc1ef51d4ceddca6ce57c2534f"
+        },
+        {
+            "path": "images/cn/skip.png",
+            "size": 2418,
+            "md5": "433e3648256f8089298a878a522dbdf9"
+        },
+        {
+            "path": "images/cn/terminal.png",
+            "size": 5279,
+            "md5": "77141cc7e63d24c47060fd9c9b41de08"
+        },
+        {
+            "path": "images/grandduel/saber.png",
+            "size": 12205,
+            "md5": "b69dc5de31cb1b24179dd0e7d134e806"
+        },
+        {
+            "path": "images/grandduel/archer.png",
+            "size": 12478,
+            "md5": "aed2a0e7f8a7697189342f9db316f324"
+        },
+        {
+            "path": "images/grandduel/caster.png",
+            "size": 12454,
+            "md5": "8e2e9769453403a4caa72ae79f141a96"
+        },
+        {
+            "path": "images/grandduel/assassin.png",
+            "size": 11857,
+            "md5": "a1753d3544ce1c1a3a7b0cfed5520597"
+        },
+        {
+            "path": "images/grandduel/lancer.png",
+            "size": 12206,
+            "md5": "152528661183d737c16736909851f148"
+        },
+        {
+            "path": "images/grandduel/berserker.png",
+            "size": 12116,
+            "md5": "86cb870cac945cffabf0eb8f08b7833c"
+        },
+        {
+            "path": "images/grandduel/extra1.png",
+            "size": 10612,
+            "md5": "1a10a6f52e50ec310ed1dc78af343b46"
+        },
+        {
+            "path": "images/grandduel/extra2.png",
+            "size": 10783,
+            "md5": "e32fdf6b33bf2615bb77d9d9a0013a97"
+        },
+        {
+            "path": "images/grandduel/rider.png",
+            "size": 12621,
+            "md5": "ca30960edccfc1cb4843b0a4a81b4fce"
+        },
+        {
+            "path": "images/jp/cantskip.png",
+            "size": 12813,
+            "md5": "1644186b850d9760fe256d90d4510972"
+        },
+        {
+            "path": "images/jp/defeated.png",
+            "size": 6172,
+            "md5": "834b6580760e64fbcbc1a2c1ee3ada13"
+        },
+        {
+            "path": "images/jp/grandassist.png",
+            "size": 1484,
+            "md5": "6ecb59b4eb22a7f3b576f66c457d5d97"
+        },
+        {
+            "path": "images/jp/maintian.png",
+            "size": 7826,
+            "md5": "c359c767eb3a3cee79f1cf768c451c24"
+        },
+        {
+            "path": "images/jp/networkerror.png",
+            "size": 11411,
+            "md5": "6b1cc3eaa26ebd10a5a4af243f53075a"
+        },
+        {
+            "path": "images/jp/off.png",
+            "size": 5967,
+            "md5": "2634dcff20f1fee8c956e6677e242f3b"
+        },
+        {
+            "path": "images/jp/on.png",
+            "size": 5536,
+            "md5": "4ab5baceb401067e3fc3a16b079df022"
+        },
+        {
+            "path": "images/jp/ordealcall.png",
+            "size": 13708,
+            "md5": "9fe6c932b32a5334351b7560b585ac6b"
+        },
+        {
+            "path": "images/jp/popclose.png",
+            "size": 17649,
+            "md5": "dbb37ac367bf667e75d7d5627b33bd8f"
+        },
+        {
+            "path": "images/jp/skip.png",
+            "size": 7799,
+            "md5": "1be8f10e2006cdd293b52fa864e60f59"
+        },
+        {
+            "path": "images/jp/terminal.png",
+            "size": 4690,
+            "md5": "19c420ff9f2ea60f8cad8e3337f76d33"
+        },
+        {
+            "path": "images/REISOU/neutral.png",
+            "size": 7114,
+            "md5": "89e977bda2637cd15d09d20f5fe00aec"
+        },
+        {
+            "path": "images/REISOU/beast.png",
+            "size": 8015,
+            "md5": "936524057e8300785b5ada6cae556786"
+        },
+        {
+            "path": "images/REISOU/saber.png",
+            "size": 7705,
+            "md5": "b215ed3fe1852fd200ef6090c1cc5cdf"
+        },
+        {
+            "path": "images/REISOU/teatime.png",
+            "size": 8058,
+            "md5": "86645f7cdc4ba4ea047f0d5b2d34a780"
+        },
+        {
+            "path": "images/REISOU/lunch.png",
+            "size": 7278,
+            "md5": "45a0d3ad73f8cee7db6a988d09314be4"
+        },
+        {
+            "path": "images/REISOU/little_da_vinci.png",
+            "size": 7363,
+            "md5": "04e05fd3188ab573d437a170083b19cd"
+        },
+        {
+            "path": "images/REISOU/star_evil.png",
+            "size": 8317,
+            "md5": "43b94d744ad3dfa354cf9221b93688cc"
+        },
+        {
+            "path": "images/REISOU/caster.png",
+            "size": 7443,
+            "md5": "10744a28528a520df91237806c8774ed"
+        },
+        {
+            "path": "images/REISOU/assassin.png",
+            "size": 8020,
+            "md5": "42abf23f3970547bac9b253e782b48f8"
+        },
+        {
+            "path": "images/REISOU/living_human.png",
+            "size": 7991,
+            "md5": "6c7dd56ff0c967ffbf6b7dc1dd56e090"
+        },
+        {
+            "path": "images/REISOU/chaos_seven.png",
+            "size": 7233,
+            "md5": "ac0203c4321916ef4f25da3e74504e7f"
+        },
+        {
+            "path": "images/REISOU/spiritron_dress.png",
+            "size": 7175,
+            "md5": "5b36f1140c128bbc83a6ea7736edfa8d"
+        },
+        {
+            "path": "images/REISOU/berserker.png",
+            "size": 7336,
+            "md5": "2de4ca154f7d0e207cb9281f88edc461"
+        },
+        {
+            "path": "images/REISOU/lawful_good.png",
+            "size": 7831,
+            "md5": "b1b4f86fa9ad57ea442b4a84674055df"
+        },
+        {
+            "path": "images/REISOU/lawful_female.png",
+            "size": 8123,
+            "md5": "955b122590924bd19ab776b373743d23"
+        },
+        {
+            "path": "images/REISOU/fou_mes.png",
+            "size": 7806,
+            "md5": "35465b19b9c2c5bdfaa32df5ba8ddadd"
+        },
+        {
+            "path": "images/REISOU/da_vinci.png",
+            "size": 7588,
+            "md5": "d38f340187c6d885dc564b8d2cbd9d32"
+        },
+        {
+            "path": "images/REISOU/rider.png",
+            "size": 6812,
+            "md5": "16ebe48cc616449af4098c5cae286d4a"
+        },
+        {
+            "path": "static/adb/windows/adb.exe",
+            "size": 6021632,
+            "md5": "9ec9f8110321541aa5fe9e77eeed1818"
+        },
+        {
+            "path": "static/adb/windows/AdbWinApi.dll",
+            "size": 108136,
+            "md5": "d2c034449be65653aec2459d9ab83ae5"
+        },
+        {
+            "path": "static/adb/windows/AdbWinUsbApi.dll",
+            "size": 73320,
+            "md5": "93a6075b7ae7d0df52ec55017a2f8214"
+        },
+        {
+            "path": "static/apks/maxpresent.jar",
+            "size": 2002370,
+            "md5": "f0dd0c41bedb19e8cc8612bbd778b5e2"
+        },
+        {
+            "path": "static/apks/rotationwatcher.jar",
+            "size": 6674,
+            "md5": "18d407a4d7bdf4a1bc67f23f9bf5981e"
+        },
+        {
+            "path": "static/apks/Yosemite.apk",
+            "size": 24617459,
+            "md5": "5d7624191163570244c36e2ef14a350c"
+        },
+        {
+            "path": "static/stf_libs/arm64-v8a/minicap",
+            "size": 722896,
+            "md5": "5c2f5b8d69130b58248ba524dd7ea1e7"
+        },
+        {
+            "path": "static/stf_libs/arm64-v8a/minicap-nopie",
+            "size": 722896,
+            "md5": "5c2f5b8d69130b58248ba524dd7ea1e7"
+        },
+        {
+            "path": "static/stf_libs/arm64-v8a/minicap.so",
+            "size": 5440,
+            "md5": "6fedb510a2a9bf3ce0f411c6257fdf4c"
+        },
+        {
+            "path": "static/stf_libs/arm64-v8a/minitouch",
+            "size": 38464,
+            "md5": "4a2b9d9bfada36aa05555cf96c7d1bc8"
+        },
+        {
+            "path": "static/stf_libs/arm64-v8a/minitouch-nopie",
+            "size": 38464,
+            "md5": "4a2b9d9bfada36aa05555cf96c7d1bc8"
+        },
+        {
+            "path": "static/stf_libs/armeabi/minitouch",
+            "size": 34060,
+            "md5": "118b2fc4ef52b5827a56399adc920381"
+        },
+        {
+            "path": "static/stf_libs/armeabi/minitouch-nopie",
+            "size": 29964,
+            "md5": "4db3a771ce01f0adda700dfb45be4240"
+        },
+        {
+            "path": "static/stf_libs/armeabi-v7a/minicap",
+            "size": 562792,
+            "md5": "16ab5143e93fd527e0e1464805dff15a"
+        },
+        {
+            "path": "static/stf_libs/armeabi-v7a/minicap-nopie",
+            "size": 550504,
+            "md5": "2b0750c8b8e7abe5fe68348baf84594e"
+        },
+        {
+            "path": "static/stf_libs/armeabi-v7a/minicap.so",
+            "size": 226604,
+            "md5": "670073a405c9333796396812ca982363"
+        },
+        {
+            "path": "static/stf_libs/armeabi-v7a/minitouch",
+            "size": 29972,
+            "md5": "fe8517280f257becb006f499f7a1ecc8"
+        },
+        {
+            "path": "static/stf_libs/armeabi-v7a/minitouch-nopie",
+            "size": 29972,
+            "md5": "cb5431cc86f89b4c70110f75a0236631"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-10/armeabi-v7a/minicap.so",
+            "size": 9688,
+            "md5": "5fbf33024a88e6543dfb3e62b2adc87c"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-14/armeabi-v7a/minicap.so",
+            "size": 5700,
+            "md5": "4d82fdbf34dfe65aefdef998ec957524"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-14/x86/minicap.so",
+            "size": 11385,
+            "md5": "64dc69f3b7d262291bfa2db485296e0f"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-15/armeabi-v7a/minicap.so",
+            "size": 5700,
+            "md5": "6e80e7e2a84f57623bf497158f5e0eda"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-15/x86/minicap.so",
+            "size": 11385,
+            "md5": "ed7430d7656abdf68fcceca8a7955019"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-16/armeabi-v7a/minicap.so",
+            "size": 9420,
+            "md5": "a99a57eb98c049029ad906600e770ed3"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-16/x86/minicap.so",
+            "size": 11929,
+            "md5": "c26b7cabac44e5c70bc9e0038ba3ab68"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-17/armeabi-v7a/minicap.so",
+            "size": 13472,
+            "md5": "c4ade81c6f8852f83463821e9ed19f0d"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-17/x86/minicap.so",
+            "size": 23907,
+            "md5": "b82ad1152d70dc32bc950b91b8a76266"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-18/armeabi-v7a/minicap.so",
+            "size": 13492,
+            "md5": "bde625526c11139d21bc1c7063f357cf"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-18/x86/minicap.so",
+            "size": 23491,
+            "md5": "7fb0d91f5df16fdf907772723562165f"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-19/armeabi-v7a/minicap.so",
+            "size": 13488,
+            "md5": "5d5db3370d12e54e8e55ebb37d4788d7"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-19/x86/minicap.so",
+            "size": 23725,
+            "md5": "f5a3a7f947a63357d865d8e3ac876d64"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-21/arm64-v8a/minicap.so",
+            "size": 22000,
+            "md5": "1e10a92b55c65fa60a4c62fd73f640e2"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-21/armeabi-v7a/minicap.so",
+            "size": 13492,
+            "md5": "3fced3300f8c9594d2817db864dfb5b1"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-21/x86/minicap.so",
+            "size": 21676,
+            "md5": "bf93da565521abeec813c30ee695edcd"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-21/x86_64/minicap.so",
+            "size": 26328,
+            "md5": "f5c996916cb2ae93f71ba36ae35afaa8"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-22/arm64-v8a/minicap.so",
+            "size": 22000,
+            "md5": "b18cee7784d37c304f0f62bd55526e79"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-22/armeabi-v7a/minicap.so",
+            "size": 13492,
+            "md5": "1524079955e3468881ac38fccc2f9688"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-22/x86/minicap.so",
+            "size": 21676,
+            "md5": "c0783dfb30db8c9972d0f8bb829f8c55"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-22/x86_64/minicap.so",
+            "size": 26328,
+            "md5": "c5058cbe1ded82c756cdb02f229358e6"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-23/arm64-v8a/minicap.so",
+            "size": 22328,
+            "md5": "13bc61223fed96197bd6b99209fcd13a"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-23/armeabi-v7a/minicap.so",
+            "size": 22128,
+            "md5": "be7abff0bec53210197ab3a65cc022a6"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-23/x86/minicap.so",
+            "size": 21932,
+            "md5": "9be104ed477dd40a9ee9bd44d6d7eb4b"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-23/x86_64/minicap.so",
+            "size": 26688,
+            "md5": "804eda7173ad3450d36f8dd1170ff3be"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-24/arm64-v8a/minicap.so",
+            "size": 22576,
+            "md5": "999d441e2590f928fd825e08b9f07a66"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-24/armeabi-v7a/minicap.so",
+            "size": 22100,
+            "md5": "447ca36a6454edc61c927bdf1356d8cd"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-24/x86/minicap.so",
+            "size": 21944,
+            "md5": "bff412fcd6218b886c19310a8ff887e7"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-24/x86_64/minicap.so",
+            "size": 26672,
+            "md5": "9d10a2d466d6c6cbf8e5b82ff13bd269"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-25/arm64-v8a/minicap.so",
+            "size": 22576,
+            "md5": "d2cb2e44a0ed467f2debd2f372ce5dbd"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-25/armeabi-v7a/minicap.so",
+            "size": 22100,
+            "md5": "0e7a2713f9afd201963ed22c4b2addc0"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-25/x86/minicap.so",
+            "size": 21944,
+            "md5": "97608523b1b1209a312a3d597565eaca"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-25/x86_64/minicap.so",
+            "size": 26672,
+            "md5": "47dea4dacc94486ee906c74d44721f9d"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-26/arm64-v8a/minicap.so",
+            "size": 23592,
+            "md5": "e955e81d273510017f6f1e2d4ff222a7"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-26/armeabi-v7a/minicap.so",
+            "size": 24760,
+            "md5": "55ab6c9ebac6b42ca0c0e1880a8249ea"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-26/x86/minicap.so",
+            "size": 22588,
+            "md5": "df73c75234b3e20a77f634aeddc7493a"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-26/x86_64/minicap.so",
+            "size": 27280,
+            "md5": "e7e4b91a8035cdf2ead9fd757af241ac"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-27/arm64-v8a/minicap.so",
+            "size": 23592,
+            "md5": "3a986493fb533892d856244fc3d491c6"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-27/armeabi-v7a/minicap.so",
+            "size": 24784,
+            "md5": "c49c21efbd391efe6983fd3c22b9316f"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-27/x86/minicap.so",
+            "size": 22564,
+            "md5": "4e002d9c68596dd722e27ed7c1898699"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-27/x86_64/minicap.so",
+            "size": 27280,
+            "md5": "bd6b5d80162e8e04235fd8f5c617c6c1"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-28/arm64-v8a/minicap.so",
+            "size": 68736,
+            "md5": "94c80e8a72c58f5aca5fede996d66b55"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-28/armeabi-v7a/minicap.so",
+            "size": 28900,
+            "md5": "a258a86a2a267e3ceb295ce2c7cab244"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-28/x86/minicap.so",
+            "size": 23032,
+            "md5": "12823169509762a1536797f583d7965a"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-28/x86_64/minicap.so",
+            "size": 27776,
+            "md5": "43b1e7f1ecef9e324a0e06a869bd1ccb"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-29/arm64-v8a/minicap.so",
+            "size": 29088,
+            "md5": "167fcb12b93caf3d85f62b01d297dae0"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-29/armeabi-v7a/minicap.so",
+            "size": 28888,
+            "md5": "b4b12fc29861ac9ebe10b7a93dc1da7f"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-29/x86/minicap.so",
+            "size": 31868,
+            "md5": "98ecb24fd38e2871cff72fa2534454fb"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-29/x86_64/minicap.so",
+            "size": 37272,
+            "md5": "d6954c395f3023a507a8704dab4967ee"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-30/arm64-v8a/minicap.so",
+            "size": 25136,
+            "md5": "fe946fe73887b503291ac3f5b14fd3c9"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-30/armeabi-v7a/minicap.so",
+            "size": 21360,
+            "md5": "c760c2caea706533786c094a81114ecb"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-30/x86/minicap.so",
+            "size": 21272,
+            "md5": "a446a37caaa1695ba5cf6460fe6091bd"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-30/x86_64/minicap.so",
+            "size": 23448,
+            "md5": "e05cdf39247406bdaabe55d22dc1ecac"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-31/arm64-v8a/minicap.so",
+            "size": 24488,
+            "md5": "6e06626632e852cd4a57052edad887d0"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-31/armeabi-v7a/minicap.so",
+            "size": 20956,
+            "md5": "d05c99a6229da5d36d9bf4596d254e58"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-31/x86/minicap.so",
+            "size": 20532,
+            "md5": "feade14055f75245e9153ceb125652ca"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-31/x86_64/minicap.so",
+            "size": 20136,
+            "md5": "c52ed7d03ebdb711ccd9fa55f3772379"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-32/arm64-v8a/minicap.so",
+            "size": 24488,
+            "md5": "6e06626632e852cd4a57052edad887d0"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-32/armeabi-v7a/minicap.so",
+            "size": 20956,
+            "md5": "d05c99a6229da5d36d9bf4596d254e58"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-32/x86/minicap.so",
+            "size": 20532,
+            "md5": "feade14055f75245e9153ceb125652ca"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-32/x86_64/minicap.so",
+            "size": 23064,
+            "md5": "145b761aca3523c9907a11f837da6609"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-33/arm64-v8a/minicap.so",
+            "size": 24728,
+            "md5": "8fb216a5610c5c72dc0a1c197b0bbe55"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-33/x86_64/minicap.so",
+            "size": 21968,
+            "md5": "a8b63cd82d5f6eb1233cffe02d06c195"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-34/arm64-v8a/minicap.so",
+            "size": 135328,
+            "md5": "40aa752aa0379cf3b8de37d92e990dfa"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-34/armeabi-v7a/minicap.so",
+            "size": 21004,
+            "md5": "3ecdf2e388a2fa79bdcbf06b811dcb82"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-35/arm64-v8a/minicap.so",
+            "size": 36808,
+            "md5": "caa1e707480422f08e2451e83e30cd7f"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-35/armeabi-v7a/minicap.so",
+            "size": 18220,
+            "md5": "fe5180e73cc5c7771be080a93d99b354"
+        },
+        {
+            "path": "static/stf_libs/minicap-shared/aosp/libs/android-9/armeabi-v7a/minicap.so",
+            "size": 9688,
+            "md5": "5fbf33024a88e6543dfb3e62b2adc87c"
+        },
+        {
+            "path": "static/stf_libs/mips/minitouch",
+            "size": 71328,
+            "md5": "505d278066eb20ccd69ef0e66a52a01b"
+        },
+        {
+            "path": "static/stf_libs/mips/minitouch-nopie",
+            "size": 71280,
+            "md5": "c24736bdf98cc6399fe2c2a5e4be8522"
+        },
+        {
+            "path": "static/stf_libs/mips64/minitouch",
+            "size": 59992,
+            "md5": "f3fbc23c6d36717e661e9052a801d811"
+        },
+        {
+            "path": "static/stf_libs/mips64/minitouch-nopie",
+            "size": 59992,
+            "md5": "f3fbc23c6d36717e661e9052a801d811"
+        },
+        {
+            "path": "static/stf_libs/x86/minicap",
+            "size": 992920,
+            "md5": "91609c1e66ada85fccf9c3db4921e61f"
+        },
+        {
+            "path": "static/stf_libs/x86/minicap-nopie",
+            "size": 976536,
+            "md5": "69e3d601157a089b97c6b55859817fdf"
+        },
+        {
+            "path": "static/stf_libs/x86/minicap.so",
+            "size": 5116,
+            "md5": "2d2c9d2d4ad123c63c8daaeccde8c0bc"
+        },
+        {
+            "path": "static/stf_libs/x86/minitouch",
+            "size": 38108,
+            "md5": "1aea726fecd215ce7343075f137f1cdc"
+        },
+        {
+            "path": "static/stf_libs/x86/minitouch-nopie",
+            "size": 38108,
+            "md5": "a429c2a21f72a396dc932ea5c49d9fc2"
+        },
+        {
+            "path": "static/stf_libs/x86_64/minicap",
+            "size": 915840,
+            "md5": "0cdc5b28368d5bea446871dd97bf1ceb"
+        },
+        {
+            "path": "static/stf_libs/x86_64/minicap-nopie",
+            "size": 915840,
+            "md5": "0cdc5b28368d5bea446871dd97bf1ceb"
+        },
+        {
+            "path": "static/stf_libs/x86_64/minicap.so",
+            "size": 5632,
+            "md5": "b6f177d2a45178576859deb17fa05261"
+        },
+        {
+            "path": "static/stf_libs/x86_64/minitouch",
+            "size": 38728,
+            "md5": "13c203a32eecab16a969f0291edbd22e"
+        },
+        {
+            "path": "static/stf_libs/x86_64/minitouch-nopie",
+            "size": 38728,
+            "md5": "13c203a32eecab16a969f0291edbd22e"
+        }
+    ]
+}

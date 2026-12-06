@@ -1,0 +1,6 @@
+QPlainTextEdit {
+    background: transparent;
+    border: none;
+    padding: 0px;
+    color: black;
+}

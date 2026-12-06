@@ -1,0 +1,7 @@
+ImagePreviewWindow {
+    background: rgb(249, 249, 249);
+}
+
+QLabel#previewTitleLabel {
+    color: black;
+}

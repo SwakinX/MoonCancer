@@ -1,0 +1,747 @@
+{
+  "version": 1,
+  "predicates": {
+    "isNeedFormationServant": {
+      "desc": "检测是否需要编队",
+      "tags": ["编队"],
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "Or",
+        "any_of": [
+          {
+            "algorithm": "OCR",
+            "expected": ["选择", "SELECT", "编队限制"],
+            "single": true,
+            "roi": [0.055, 0.38, 0.465, 0.45]
+          },
+          {
+            "algorithm": "OCR",
+            "expected": ["自动编成", "自動編成"],
+            "roi": [0.6, 0.74, 0.8, 0.9]
+          }
+        ]
+      }
+    },
+    "isSkip": {
+      "desc": "检测是否存在跳过按钮（SKIP/CANTSKIP 双模板择一匹配）",
+      "tags": ["剧情"],
+      "returns": "pos",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "mode": "pos",
+        "template": ["SKIP", "CANTSKIP"],
+        "roi": [0.877, 0.013, 0.992, 0.1],
+        "threshold": 0.02
+      }
+    },
+    "isChapterClearance": {
+      "desc": "检测是否通关",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "OCR",
+        "expected": ["通关", "达成", "達成", "クリア"]
+      }
+    },
+    "isAddFriend": {
+      "desc": "检测是否在好友申请界面",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["ADDFRIEND"],
+        "roi": [0.38, 0.81, 0.68, 0.89]
+      }
+    },
+    "isNext": {
+      "desc": "检测是否在结算界面",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["NEXT"],
+        "roi": [0.88, 0.825, 0.95, 0.95]
+      }
+    },
+    "isApEmpty": {
+      "desc": "检测AP是否为空",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["APEMPTY"],
+        "roi": [0.407, 0.808, 0.592, 0.906]
+      }
+    },
+    "isBattleContinue": {
+      "desc": "检测是否在战斗继续界面",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["BATTLECONTINUE"],
+        "roi": [0.54, 0.73, 0.766, 0.865]
+      }
+    },
+    "isBattleTips": {
+      "desc": "检测是否在战斗提示界面",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["BATTLECONTINUE"],
+        "roi": [0.54, 0.72, 0.766, 0.84]
+      }
+    },
+    "isInsufficientStormCanisters": {
+      "desc": "检测风暴罐不足",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["BATTLECONTINUE"],
+        "roi": [0.38, 0.72, 0.61, 0.865]
+      }
+    },
+    "isTheWarehouseFull": {
+      "desc": "检测仓库已满",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["BATTLECONTINUE"],
+        "roi": [0.38, 0.6, 0.61, 0.715]
+      }
+    },
+    "isEatComfirmation": {
+      "desc": "检测是否有可用苹果",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["BATTLECONTINUE"],
+        "roi": [0.54, 0.72, 0.766, 0.86]
+      }
+    },
+    "isForward": {
+      "desc": "检测是否有弹窗继续",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["BATTLECONTINUE"],
+        "roi": [0.78, 0.89, 1, 1]
+      }
+    },
+    "isChooseFriend": {
+      "desc": "检测是否在选择好友界面",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["CHOOSEFRIEND"],
+        "roi": [0.69, 0.13, 0.76, 0.23]
+      },
+      "tags": ["助战"]
+    },
+    "isFriendex": {
+      "desc": "检测系统助战",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["FRIENDEX"],
+        "roi": [0.925, 0.24, 0.946, 1]
+      },
+      "tags": ["助战"]
+    },
+    "isGachaFinish": {
+      "desc": "检测是否在友情点召唤继续界面",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["GACHAFINISH"],
+        "roi": [0.75, 0.887, 0.885, 0.982]
+      }
+    },
+    "isFpSummon": {
+      "desc": "检测是否在友情点召唤界面",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["FPSUMMON"],
+        "roi": [0.572, 0.027, 0.634, 0.094]
+      }
+    },
+    "isMainGacha": {
+      "desc": "检测是否在剧情召唤界面",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["MAINGACHA"],
+        "roi": [0.53, 0.375, 0.72, 0.46]
+      }
+    },
+    "isMenu": {
+      "desc": "检测是否在主界面",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["MENU"],
+        "roi": [0.862, 0.851, 1, 0.94]
+      },
+      "tags": ["导航"]
+    },
+    "isUpdate": {
+      "desc": "检测是否出现更新",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["BATTLECONTINUE"],
+        "roi": [0.55, 0.735, 0.76, 0.83]
+      }
+    },
+    "isNoFriend": {
+      "desc": "检测是否没有可用好友",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["NOFRIEND"],
+        "roi": [0.175, 0.49, 0.23, 0.55]
+      },
+      "tags": ["助战"]
+    },
+    "isSpecialDropRainbowBox": {
+      "desc": "检测是否有特殊掉落(彩虹箱)",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["RAINBOW"],
+        "roi": [0.747, 0.002, 0.774, 0.056],
+        "threshold": 0.1
+      },
+      "tags": ["掉落"]
+    },
+    "isTerminal": {
+      "desc": "检测是否在终端界面",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "OCR",
+        "expected": ["通知", "お知らせ"],
+        "roi": [0, 0, 0.13, 0.1]
+      },
+      "tags": ["导航"]
+    },
+    "isTurnBegin": {
+      "desc": "检测是否回合开始",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["ATTACK"],
+        "roi": [0.9, 0.85, 0.98, 0.98]
+      }
+    },
+    "isDetails": {
+      "desc": "检测是否在任务详情界面",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["DETAILS"],
+        "roi": [0.06, 0.2, 0.45, 0.3],
+        "threshold": 0.02
+      }
+    },
+    "isAttackBack": {
+      "desc": "检测是在指令卡选择界面",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["ATTACKBACK"],
+        "roi": [0.875, 0.9, 1, 1],
+        "threshold": 0.07
+      }
+    },
+    "isFree": {
+      "desc": "检测关卡是否免费（FREE 标志模板匹配）",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["FREE"],
+        "roi": [0.69, 0.12, 0.85, 0.42],
+        "threshold": 0.02
+      },
+      "tags": ["导航"]
+    },
+    "isGuts": {
+      "desc": "检测是否有毅力",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["GUTS"],
+        "roi": [0.05, 0.03, 0.47, 0.22]
+      }
+    },
+    "isGrandNext": {
+      "desc": "检测冠位戴冠切换标志",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["GRANDNEXT"],
+        "roi": [0.14, 0.62, 0.21, 0.815]
+      }
+    },
+    "isBattleDefeated": {
+      "desc": "检测是否战斗失败",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["DEFEATED"],
+        "roi": [0.471, 0.139, 0.539, 0.245]
+      }
+    },
+    "isMaintian": {
+      "desc": "检测是否在维护",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["MAINTIAN"],
+        "roi": [0.44, 0.73, 0.55, 0.83]
+      }
+    },
+    "isNetworkError": {
+      "desc": "检测是否出现网络错误",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["NETWORKERROR"],
+        "roi": [0.59, 0.73, 0.72, 0.83]
+      }
+    },
+    "isHideTaskico": {
+      "desc": "检测是否隐藏任务图标",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["HIDETASKICO"],
+        "roi": [0.795, 0.865, 0.84, 0.945]
+      }
+    },
+    "isDataUpdate": {
+      "desc": "检测是否有补丁更新",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["UPDATE"],
+        "roi": [0.42, 0.4, 0.51, 0.54]
+      }
+    },
+    "isBackInterlude": {
+      "desc": "检测是否有返回幕间",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["BACK"],
+        "roi": [0, 0.13, 0.42, 0.24]
+      }
+    },
+    "isFriendListEnd": {
+      "desc": "检测好友列表是否到达底部",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["LISTBAR"],
+        "roi": [0.96, 0.94, 1, 1],
+        "threshold": 0.1
+      }
+    },
+    "isQuestListEnd": {
+      "desc": "检测任务列表是否到达底部",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["LISTBAR"],
+        "roi": [0.96, 0.78, 1, 0.83],
+        "threshold": 0.1
+      }
+    },
+    "isNotice": {
+      "desc": "检测是否有弹窗公告",
+      "returns": "pos",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["NOTICE"],
+        "roi": [0.25, 0.6, 0.4, 0.804]
+      }
+    },
+    "isChaldeaDoor": {
+      "desc": "检测迦勒底之门",
+      "returns": "pos",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["CHALDEADOOR"],
+        "roi": [0.5, 0.4, 0.6, 1]
+      }
+    },
+    "isGameAnnounce": {
+      "desc": "检测游戏公告界面",
+      "returns": "pos",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["ANNOUNCE"],
+        "roi": [0.941, 0, 1, 0.1]
+      }
+    },
+    "isOrdealCall": {
+      "desc": "检测熔炉之门",
+      "returns": "pos",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["ORDEALCALL"],
+        "roi": [0.5, 0.125, 0.954, 1],
+        "threshold": 0.03
+      },
+      "tags": ["导航"]
+    },
+    "isGrandDuel": {
+      "desc": "检测冠位戴冠战入口",
+      "returns": "pos",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["GRANDDUEL"],
+        "roi": [0.5, 0.125, 0.954, 1]
+      }
+    },
+    "isRedDot": {
+      "desc": "检测是否有红点",
+      "returns": "pos",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["REDDOT"],
+        "roi": [0, 0, 1, 0.85]
+      },
+      "tags": ["导航"]
+    },
+    "isPopClose": {
+      "desc": "检测是否有弹窗关闭按钮",
+      "returns": "pos",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["POPCLOSE"],
+        "roi": [0.22, 0.73, 0.605, 0.93]
+      }
+    },
+    "isTiamat": {
+      "desc": "检测是否有提亚马特",
+      "returns": "pos",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["TIAMAT"],
+        "threshold": 0.15
+      }
+    },
+    "isCloseTips": {
+      "desc": "检测关闭提示, x形状关闭",
+      "returns": "pos",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["CLOSETIPS"],
+        "roi": [0.94, 0, 1, 0.1],
+        "threshold": 0.06
+      }
+    },
+    "isFriend": {
+      "desc": "检测助战",
+      "returns": "pos",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["FRIEND", "FRIENDEX"],
+        "roi": [0.925, 0.24, 0.946, 1]
+      },
+      "tags": ["助战"]
+    },
+    "isMultiStreaks": {
+      "desc": "检测多血条",
+      "returns": "pos",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["MULTISTREAKS1", "MULTISTREAKS2"],
+        "roi": [0.05, 0.03, 0.47, 0.22],
+        "threshold": 0.06
+      }
+    },
+    "isGoto": {
+      "desc": "检测是否有前往故事舞台",
+      "returns": "pos",
+      "recognition": {
+        "algorithm": "TemplateMatch",
+        "template": ["GOTO", "GOTO1"],
+        "roi": [0.82, 0.12, 0.86, 0.42],
+        "threshold": 0.02
+      }
+    },
+    "getStage": {
+      "desc": "获取当前关卡阶段",
+      "returns": "int",
+      "recognition": {
+        "algorithm": "OCR",
+        "roi": [0.68, 0.01, 0.705, 0.06]
+      }
+    },
+    "getEnemyCount": {
+      "desc": "获取当前敌人总数",
+      "returns": "int",
+      "recognition": {
+        "algorithm": "OCR",
+        "roi": [0.666, 0.059, 0.76, 0.112]
+      }
+    },
+    "getQP": {
+      "desc": "获取战斗后量子总数",
+      "returns": "int",
+      "recognition": {
+        "algorithm": "OCR",
+        "roi": [0.26, 0.765, 0.48, 0.83]
+      }
+    },
+    "getEventPoint": {
+      "desc": "获取战斗后活动点总数",
+      "returns": "int",
+      "recognition": {
+        "algorithm": "OCR",
+        "roi": [0.68, 0.765, 0.89, 0.83]
+      }
+    },
+    "getAllServanthp": {
+      "desc": "获取场上所有从者当前HP",
+      "returns": "int_list",
+      "recognition": {
+        "algorithm": "OCR",
+        "roi": [0.115, 0.855, 0.74, 0.895]
+      },
+      "tags": ["战斗"]
+    },
+    "getAllServantLevel": {
+      "desc": "获取场上所有从者等级",
+      "returns": "int_list",
+      "recognition": {
+        "algorithm": "OCR",
+        "roi": [0.08, 0.96, 0.672, 1]
+      },
+      "tags": ["战斗"]
+    },
+    "getQuestTitle": {
+      "desc": "关卡入口弹窗标题",
+      "returns": "str",
+      "recognition": {
+        "algorithm": "OCR",
+        "roi": [0.6, 0.165, 0.79, 0.228]
+      }
+    },
+      "getplantCount": {
+      "desc": "获取可种植苹果数量",
+      "returns": "int",
+      "recognition": {
+        "algorithm": "OCR",
+        "roi": [0.69, 0.855, 0.73, 0.91]
+      }
+    },
+    "isQuestClose": {
+      "desc": "检测是否有关闭",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "OCR",
+        "expected": ["关闭", "閉"],
+        "roi": [0, 0, 0.13, 0.1]
+      }
+    },
+    "isQuestBack": {
+      "desc": "检测是否有返回",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "OCR",
+        "expected": ["返回", "戻"],
+        "roi": [0, 0, 0.13, 0.1]
+      }
+    },
+    "isQuestOPen": {
+      "desc": "检测是否开放",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "OCR",
+        "expected": ["后开放"],
+        "roi": [0.6, 0.12, 1, 0.37]
+      },
+      "tags": ["导航"]
+    },
+    "isInformationUpdate": {
+      "desc": "检测是否有从者资料更新弹窗",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "OCR",
+        "expected": ["资料更新", "ルが更新"],
+        "roi": [0.2, 0.2, 0.7, 0.7]
+      }
+    },
+    "isfreeDaily": {
+      "desc": "检测是否每日免费一抽",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "OCR",
+        "expected": ["免费", "無料"],
+        "roi": [0.26, 0.67, 0.44, 0.79]
+      },
+      "tags": ["召唤"]
+    },
+    "isFpDaily": {
+      "desc": "检测是否每日免费友情点",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "OCR",
+        "expected": ["免费", "無料"],
+        "roi": [0.41, 0.65, 0.585, 0.785]
+      },
+      "tags": ["召唤"]
+    },
+    "isCompleteDirectly": {
+      "desc": "检测战斗是否直接结束",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "OCR",
+        "expected": ["面"],
+        "roi": [0.317, 0.865, 0.62, 0.935]
+      }
+    },
+    "isAppUpdate": {
+      "desc": "检测是否有应用更新",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "OCR",
+        "expected": ["下载最新", "新ver"],
+        "roi": [0.165, 0.14, 0.8, 0.7]
+      }
+    },
+    "isBattleFormation": {
+      "desc": "检测是否在编队界面",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "And",
+        "all_of": [
+          {
+            "algorithm": "TemplateMatch",
+            "template": ["BATTLEBEGIN"],
+            "roi": [0.836, 0.878, 0.992, 0.986]
+          },
+          {
+            "algorithm": "TemplateMatch",
+            "template": ["LINE"],
+            "roi": [0.48, 0.25, 0.52, 0.61],
+            "refresh": false
+          }
+        ]
+      },
+      "tags": ["战斗"]
+    },
+    "isQuestList": {
+      "desc": "检测是否有滑动条列表",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "Or",
+        "any_of": [
+          {
+            "algorithm": "TemplateMatch",
+            "template": ["LISTBAR"],
+            "roi": [0.96, 0, 1, 1],
+            "threshold": 0.1
+          },
+          {
+            "algorithm": "TemplateMatch",
+            "template": ["LISTBARINV"],
+            "roi": [0.96, 0, 1, 1],
+            "threshold": 0.05,
+            "refresh": false
+          }
+        ]
+      },
+      "tags": ["导航"]
+    },
+    "isBattleFinished": {
+      "desc": "检测战斗是否结束",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "Or",
+        "any_of": [
+          {
+            "algorithm": "OCR",
+            "expected": ["与从者", "絆"],
+            "roi": [0.09, 0.21, 0.3, 0.3]
+          },
+          {
+            "algorithm": "OCR",
+            "expected": ["与从者", "絆", "礼装"],
+            "roi": [0.5, 0.2, 0.755, 0.8]
+          }
+        ]
+      },
+      "tags": ["战斗"]
+    },
+    "isFirstPassed": {
+      "desc": "检测战斗是否已经通关过或未开启",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "Or",
+        "any_of": [
+          {
+            "algorithm": "OCR",
+            "expected": ["自由", "Quest"],
+            "roi": [0.5, 0.12, 0.6, 0.42]
+          },
+          {
+            "algorithm": "OCR",
+            "expected": ["已获取", "后开放", "GET", "で開放"],
+            "roi": [0.5, 0.12, 0.96, 0.44]
+          }
+        ]
+      },
+      "tags": ["导航"]
+    },
+    "getTurn": {
+      "impl": "python",
+      "desc": "获取当前回合数；OCR 回合区域，JP 子类覆盖实现（OCR 坐标不同）；识别失败返回 None",
+      "tags": ["战斗"]
+    },
+    "getCurrentAP": {
+      "impl": "python",
+      "desc": "获取当前 AP 与上限，返回 (当前AP, AP上限) 元组或 None；仅终端界面有效（内部先 isTerminal）；JP 子类覆盖实现（OCR 区域坐标不同）",
+      "tags": ["导航"],
+      "returns": "any"
+    },
+    "getServantCount": {
+      "impl": "python",
+      "desc": "获取场上从者数量（OCR 文本计数，上限 6）；JP 子类按 'L' 计数覆盖实现",
+      "tags": ["战斗"],
+      "returns": "int"
+    },
+    "getKizunaLevel": {
+      "impl": "python",
+      "desc": "获取羁绊等级（10~15，无则 None）；命中时保存现场截图 KizunaFull（见 archive_side_effect）",
+      "tags": ["结算"],
+      "returns": "int"
+    },
+    "getTeamIndex": {
+      "impl": "python",
+      "desc": "获取当前队伍索引（TEAMINDEX 模板横条定位换算；非编队界面返回 0）",
+      "tags": ["战斗"],
+      "returns": "int"
+    },
+    "optionBars": {
+      "impl": "python",
+      "desc": "选项高亮条的纵向中心（1280×720 像素坐标，升序）；与 isOption 同一模板/ROI，供行框筛选判断哪些 OCR 行属于选项",
+      "tags": ["剧情"],
+      "returns": "pos_list"
+    },
+    "isQuestAP": {
+      "impl": "python",
+      "desc": "检测任务 AP 并返回 AP 数值（支持 AP40、AP 40、AP/40、AP:40 等 OCR 格式；无则 None）",
+      "tags": ["导航"],
+      "returns": "int"
+    },
+    "isGrandAssist": {
+      "impl": "python",
+      "desc": "查找冠位战助战礼装锚点，返回匹配坐标列表（无匹配为空列表）",
+      "tags": ["助战"]
+    },
+    "isNotFree": {
+      "impl": "python",
+      "desc": "检测是否为非自由关卡（含 '自由/Quest' 文本且无免费标志）",
+      "tags": ["导航"]
+    }
+  }
+}
