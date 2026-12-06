@@ -2,9 +2,9 @@
 
 <h1 align="center"><img src="MoonCancer/resource/imagesUI/BB.png" width="48" alt="MoonCancer" /> MoonCancer</h1>
 
-**FGO 桌面端自动化助手**
+**BB亲小助手**
 
-基于 Python + PySide6，通过图像识别驱动自动战斗、任务调度与多开管理。
+基于 Python + PySide6的 FGO 模拟器自动化助手，通过图像识别驱动自动战斗、任务调度与多开管理。
 
 [![Build](https://github.com/SwakinX/MoonCancer/actions/workflows/build.yaml/badge.svg)](https://github.com/SwakinX/MoonCancer/actions/workflows/build.yaml) [![Release](https://img.shields.io/github/v/release/SwakinX/MoonCancer?sort=semver)](https://github.com/SwakinX/MoonCancer/releases/latest) [![License](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE) [![Python](https://img.shields.io/badge/python-%3E%3D3.10-blue.svg)](https://www.python.org/)
 
@@ -142,7 +142,7 @@ uv run python devTools/generate_resource.py
 
 欢迎提交 Issue 和 Pull Request。开始之前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)（中英双语）。
 
-## 支持
+## 赞助
 
 如果 MoonCancer 对你有帮助，可以[领大会员每月B币](https://account.bilibili.com/account/big/myPackage) B 站充电支持：[前往充电](https://space.bilibili.com/11779164)
 
