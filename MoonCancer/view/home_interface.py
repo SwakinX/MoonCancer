@@ -258,6 +258,10 @@ class BasicSettingCard(ExpandGroupSettingCard):
             chip.setObjectName('configChip')
             chip.setFixedHeight(22)
             self.chipFlow.addWidget(chip)
+        # 已选礼装图：平铺在下拉选项同尺寸的模板图标（无文字，纯图）
+        self.reisouChip = QLabel(self.chipBar)
+        self.reisouChip.setFixedHeight(22)
+        self.chipFlow.addWidget(self.reisouChip)
         self.card.vBoxLayout.removeWidget(self.card.titleLabel)
         titleRow = QHBoxLayout()
         titleRow.setContentsMargins(0, 0, 0, 0)
@@ -271,7 +275,7 @@ class BasicSettingCard(ExpandGroupSettingCard):
         self.card.hBoxLayout.setStretch(4, 0)
         self.card.installEventFilter(self)
         for item in (cfg.battleCount, cfg.useUpAP, cfg.useTeapot,
-                     cfg.eatApple, cfg.freeDaily):
+                     cfg.eatApple, cfg.freeDaily, cfg.reisou):
             item.valueChanged.connect(self._refreshConfigChips)
         self._refreshConfigChips()
 
@@ -311,8 +315,8 @@ class BasicSettingCard(ExpandGroupSettingCard):
 
     def _refreshConfigChips(self, *_):
         """各子卡一枚胶囊，顺序与卡片堆叠一致：⚔️ 战斗数 / 清体力 / 茶壶 /
-        苹果类型（<img> 随类型换图，tr_option 走 OptionTexts 译文）/ 免费池；
-        开关 = ✅开/❌关 + 配置名称，关闭胶囊呈灰色（disabled 态）"""
+        苹果类型（<img> 随类型换图，tr_option 走 OptionTexts 译文）/ 免费池 /
+        已选礼装图；开关 = ✅开/❌关 + 配置名称，关闭胶囊呈灰色（disabled 态）"""
         t_free = self.tr('免费池')
         t_teapot, t_clearAP = self.tr('茶壶'), self.tr('清体力')
         t_times = self.tr('次')
@@ -324,7 +328,33 @@ class BasicSettingCard(ExpandGroupSettingCard):
         fill(next(chips), mark(cfg.useTeapot.value), t_teapot, cfg.useTeapot.value)
         fill(next(chips), APPLE_CHIPS[APPLE.get(cfg.eatApple.value, 3)].path(), tr_option(cfg.eatApple.value))
         fill(next(chips), mark(cfg.freeDaily.value), t_free, cfg.freeDaily.value)
+        self._refreshReisouChip()
         self._adjustHeaderHeight()
+
+    def _refreshReisouChip(self):
+        """已选礼装图横排（尺寸与下拉选项图标一致），无图时隐藏占位"""
+        pms = []
+        for name in cfg.reisou.value:
+            p = named_icon_path('reisou', name)
+            pm = QPixmap(p) if p else QPixmap()
+            if not pm.isNull():
+                pms.append(pm.scaledToHeight(22, Qt.SmoothTransformation))
+        if not pms:
+            self.reisouChip.clear()
+            self.reisouChip.setFixedWidth(0)
+            return
+        gap = 4
+        w = sum(pm.width() for pm in pms) + gap * (len(pms) - 1)
+        canvas = QPixmap(w, 22)
+        canvas.fill(Qt.transparent)
+        painter = QPainter(canvas)
+        x = 0
+        for pm in pms:
+            painter.drawPixmap(x, (22 - pm.height()) // 2, pm)
+            x += pm.width() + gap
+        painter.end()
+        self.reisouChip.setPixmap(canvas)
+        self.reisouChip.setFixedWidth(w)
 
     def _syncSummaryTimer(self, *_):
         """多开：按是否存在运行中任务启停定时器（单开结束不能停掉另一开的心跳）"""
