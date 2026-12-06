@@ -714,8 +714,11 @@ class XDetectJP(DetectBase):
         return res if (res:= self._ocrSingleText((0.03, 0.72, 0.95, 0.765)).count('L')) <=6 else 6
 
 
-from scripts.detect.defs import apply_defs  # noqa: E402
-apply_defs(XDetectJP, region='JP')  # JP 声明覆盖挂区域子类（同名优先）；无覆盖文件时为空挂载
+from scripts.detect.defs import DefsError, apply_defs  # noqa: E402
+try:
+    apply_defs(XDetectJP, region='JP')  # JP 声明覆盖挂区域子类（同名优先）；无覆盖文件时为空挂载
+except DefsError as e:
+    logger.warning(f'识别声明未加载（等待资源同步）: {e}')
 class _XDetectMeta(type):
     @property
     def cache(cls):

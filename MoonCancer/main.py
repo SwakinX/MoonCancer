@@ -180,8 +180,6 @@ if __name__ == '__main__':
     MCTranslator = QTranslator()
     MCTranslator.load(locale, "i18n", ".", ":/i18n")
     
-    from app import TrayApp
-
     app = QApplication(sys.argv)
     # app.setAttribute(Qt.AA_DontCreateNativeWidgetSiblings)
     app.setApplicationName('MoonCancer')
@@ -190,6 +188,18 @@ if __name__ == '__main__':
     # 退出只走 graceful_quit（后台停完全部任务上下文后显式 quit）：主窗口 X 关闭
     # 不能因"最后一个窗口销毁"触发事件循环即刻退出，把清理线程硬杀在半路
     app.setQuitOnLastWindowClosed(False)
+
+    # 首次安装/资源缺失：先同步 assets，再导入 app（import 期会读 detect.json）
+    from common.assets_sync import assets_ready, sync_assets
+    if not assets_ready():
+        logger.info('资源未就绪，开始同步 assets...')
+        try:
+            if sync_assets() < 0:
+                logger.warning('assets 同步失败，继续启动并等待重试')
+        except Exception as e:
+            logger.warning(f'assets 同步异常，继续启动并等待重试: {e}')
+
+    from app import TrayApp
 
     tray_app = TrayApp(app, task=auto_task, minimized=args.minimized)
     # 打包版：启动显示请求监听线程。通知事件在启动早期已创建（自动复位），

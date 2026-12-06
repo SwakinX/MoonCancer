@@ -6,11 +6,11 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $iscc = @(
-    "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
-    "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+    "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe",
+    "$env:ProgramFiles\Inno Setup 7\ISCC.exe"
 ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 if (-not $iscc) {
-    throw "未找到 Inno Setup 6 的 ISCC.exe，请先安装 Inno Setup 6。"
+    throw "未找到 Inno Setup 7 的 ISCC.exe，请先安装 Inno Setup 7。"
 }
 
 $outputDir = Join-Path $BuildDir 'installer'

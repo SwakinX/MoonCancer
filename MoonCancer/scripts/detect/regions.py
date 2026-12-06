@@ -13,7 +13,7 @@ from common.logger import get_logger
 from scripts.detect.ocr import TargetPos
 
 logger = get_logger('Detect')  # 与 detector.py 同名通道：logging 注册表返回同一 logger
-from scripts.detect.defs import apply_defs  # noqa: E402  识别声明挂载（defs.py 不回 import 本模块，无环）
+from scripts.detect.defs import DefsError, apply_defs  # noqa: E402  识别声明挂载（defs.py 不回 import 本模块，无环）
 
 
 class ScreenKnowledgeMixin:
@@ -294,4 +294,7 @@ class ScreenKnowledgeMixin:
         return self._findTexts(("自由","Quest"),(0.5,0.12,0.6,0.42)) and not self.isFree()
 
 
-apply_defs(ScreenKnowledgeMixin)    # 识别声明挂载：detect.json 为简单/组合识别单源（契约 docs/detection-declaration-contract.md）
+try:
+    apply_defs(ScreenKnowledgeMixin)    # 识别声明挂载：detect.json 为简单/组合识别单源（契约 docs/detection-declaration-contract.md）
+except DefsError as e:
+    logger.warning(f'识别声明未加载（等待资源同步）: {e}')

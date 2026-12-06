@@ -1,6 +1,4 @@
-import requests
 import os
-import json
 from PySide6.QtWidgets import QApplication
 from PySide6.QtCore import QEventLoop, QCoreApplication, QTimer
 from common.const import VERSION
@@ -11,9 +9,6 @@ logger = get_logger('Update')
 
 base_folder = os.path.dirname(os.getcwd())
 updater_path = os.path.join(base_folder, 'Updater.exe')
-
-ASSETS_MANIFEST_URL = 'https://raw.githubusercontent.com/SwakinX/MoonCancer/main/assets/manifest.json'
-ASSETS_PROXY_PREFIXES = ('https://gh-proxy.com/', 'https://ghfast.top/', 'https://gh-proxy.org/')
 
 # 更新 UI 回调（由 app 层启动时经 register_update_ui 注入，scripts 层不反向依赖 view）
 _show_update_dialog = None          # fn(message) -> bool：更新确认弹窗，返回用户是否确认
@@ -112,64 +107,29 @@ def check_update(is_silent=False):
     check_assets_update()
     return False
 
-def get_local_assets_version(base_folder):
-    manifest_path = os.path.join(base_folder, 'assets', 'manifest.json')
-    try:
-        with open(manifest_path, 'r', encoding='utf-8') as f:
-            data = json.load(f)
-            return data.get('version')
-    except Exception as e:
-        logger.warning(f"Failed to read local assets manifest: {e}")
-    return None
-
-def get_remote_assets_version():
-    for prefix in ASSETS_PROXY_PREFIXES + ('',):
-        try:
-            response = requests.get(prefix + ASSETS_MANIFEST_URL, timeout=6)
-            response.raise_for_status()
-            return response.json().get('version')
-        except Exception as e:
-            logger.debug(f"Failed to get remote assets version via {prefix or 'direct'}: {e}")
-    logger.warning("Failed to get remote assets version")
-    return None
-
 def check_assets_update():
+    from common.assets_sync import sync_assets
     from common.signal import signal
     result = None
     error = None
     fail_message = None
     title = QCoreApplication.translate("Updater", "资源更新")
+
     def do_update():
         nonlocal result, error
         try:
-            result = safe_run([updater_path, '--assets'], encoding='utf-8', timeout=300)
+            result = sync_assets(base_folder)
         except Exception as e:
             error = e
         finally:
             loop.exit()
+
     try:
-        if not os.path.exists(updater_path):
-            fail_message = "Updater.exe not found, skip assets update"
-            logger.warning(fail_message)
-            return
         logger.info("Checking Assets Update")
-        local_version = get_local_assets_version(base_folder)
-        remote_version = get_remote_assets_version()
-        logger.info(f"Local assets version: {local_version}")
-        logger.info(f"Remote assets version: {remote_version}")
-        if remote_version and local_version and not is_new_version(local_version, remote_version):
-            logger.info(f"Assets are already latest version: {local_version}")
-            return
-        if not remote_version:
-            logger.warning("Failed to get remote assets version, letting Updater decide")
-
-        logger.info(f"New assets version detected: {remote_version}")
-
         progress_bar = _create_assets_progress_bar()
         QApplication.processEvents()
 
         loop = QEventLoop()
-
         timer = QTimer()
         timer.timeout.connect(lambda: QCoreApplication.processEvents())
         timer.start(100)
@@ -185,25 +145,13 @@ def check_assets_update():
         if error:
             fail_message = QCoreApplication.translate("Updater", "资源更新失败: {}").format(error)
             logger.warning(fail_message)
+        elif result is None or result < 0:
+            fail_message = QCoreApplication.translate("Updater", "资源更新失败，请检查网络")
+            logger.warning(fail_message)
+        elif result > 0:
+            signal.tray_notify.emit(title, QCoreApplication.translate("Updater", "资源文件更新完成"), "success", 5000)
         else:
-            filtered_lines = []
-            for line in result.stdout.splitlines():
-                line = line.strip()
-                if not line:
-                    continue
-                if '%' in line or 'MB/s' in line:
-                    continue
-                if line.startswith('Press any key'):
-                    continue
-                filtered_lines.append(line)
-            if filtered_lines:
-                logger.info('\n'.join(filtered_lines))
-
-            if result.returncode != 0:
-                fail_message = QCoreApplication.translate("Updater", "资源更新失败，返回码: {}").format(result.returncode)
-                logger.warning(fail_message)
-            else:
-                signal.tray_notify.emit(title, QCoreApplication.translate("Updater", "资源文件更新完成"), "success", 5000)
+            logger.info("Assets are already up to date")
     except Exception as e:
         fail_message = QCoreApplication.translate("Updater", "资源更新检查失败: {}").format(e)
         logger.error(fail_message)
@@ -212,6 +160,6 @@ def check_assets_update():
             signal.tray_notify.emit(title, fail_message, "error", 5000)
         manifest_path = os.path.join(base_folder, 'assets', 'manifest.json')
         if not os.path.exists(manifest_path):
-            fail_message = QCoreApplication.translate("Updater", "资源未就绪（assets/manifest.json 缺失），请检查网络后重启，或手动运行 Updater.exe --assets")
+            fail_message = QCoreApplication.translate("Updater", "资源未就绪（assets/manifest.json 缺失），请检查网络后重启")
             logger.error(fail_message)
             signal.tray_notify.emit(title, fail_message, "error", 5000)

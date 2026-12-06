@@ -162,6 +162,11 @@ jobs:
           Add-Content -Path $env:GITHUB_OUTPUT -Value "zipPath=$zipName"
         id: zip
 
+      - name: 安装 Inno Setup 7
+        if: success() && needs.check.outputs.tag != ''
+        shell: pwsh
+        run: winget install --id JRSoftware.InnoSetup.7 -e -s winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+
       - name: Build installer
         id: installer
         if: success() && needs.check.outputs.tag != ''

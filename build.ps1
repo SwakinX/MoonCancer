@@ -3,6 +3,7 @@
 $buildDir = "build"
 $MoonCancerDistPath = "$buildDir\MoonCancer.dist"
 $MoonCancerPyPath = "MoonCancer\main.py"
+$assetsPath = "assets"
 $iconPath = "MoonCancer\resource\imagesUI\BB.ico"
 $toastPath = ".venv\Lib\site-packages\pyqttoast"
 $openvinoLibsPath = ".venv\Lib\site-packages\openvino\libs"
@@ -58,7 +59,7 @@ try {
 
         # 使用 Nuitka 编译 Python 脚本（包含/排除列表见文件开头的变量定义）
         Write-Output "开始编译"
-        uv run --no-dev  --group build -m nuitka --msvc=latest --standalone --include-windows-runtime-dlls=yes --windows-console-mode=attach --remove-output --windows-icon-from-ico=$iconPath --output-dir=$buildDir --include-data-files=$rapidocrYamlPath=rapidocr/ --assume-yes-for-downloads --windows-uac-admin --enable-plugin=pyside6 --include-module=$includeModules --nofollow-import-to=$nofollowRapidocr --nofollow-import-to=$nofollowMisc --nofollow-import-to=$nofollowAiohttp --company-name=SwakinX --product-name=MoonCancer --file-description="MoonCancer BB亲小助手" --file-version=$versionNumber --product-version=$versionNumber --copyright=Swakin --trademarks=SwakinX --main=$MoonCancerPyPath
+        uv run --no-dev  --group build -m nuitka --msvc=latest --standalone --include-windows-runtime-dlls=yes --windows-console-mode=attach --remove-output --windows-icon-from-ico=$iconPath --output-dir=$buildDir --output-folder-name=MoonCancer --output-filename=MoonCancer.exe --include-data-files=$rapidocrYamlPath=rapidocr/ --assume-yes-for-downloads --windows-uac-admin --enable-plugin=pyside6 --include-module=$includeModules --nofollow-import-to=$nofollowRapidocr --nofollow-import-to=$nofollowMisc --nofollow-import-to=$nofollowAiohttp --company-name=SwakinX --product-name=MoonCancer --file-description="MoonCancer BB亲小助手" --file-version=$versionNumber --product-version=$versionNumber --copyright=Swakin --trademarks=SwakinX --main=$MoonCancerPyPath
         if ($LASTEXITCODE -ne 0) {
                 Copy-Item -Path nuitka-crash-report.xml -Destination $buildDir -Force 
                 throw "Nuitka 编译失败。"
@@ -116,18 +117,21 @@ try {
         # 构建流程生成 version.ini（updater 运行时读取；派生自 const.__semver__，不入库）
         Set-Content -Path (Join-Path $buildDir "version.ini") -Value "version=$versionNumber" -Encoding ascii
 
-        # 复制 assets 文件夹
-        # Write-Output "开始复制 assets 文件夹..."
-        # Copy-Item -Path $assetsPath -Destination $buildDir -Recurse -Force 
+        # 复制 assets 文件夹（便携版随包分发，首次启动无需逐个下载资源）
+        Write-Output "开始复制 assets 文件夹..."
+        Copy-Item -Path $assetsPath -Destination $buildDir -Recurse -Force
 
         # 重命名目录
         Write-Output "开始重命名目录..."
         Rename-Item -Path $MoonCancerDistPath -NewName "app" 
 
-        # 可选：生成本地安装版（需要 Inno Setup 6；CI 在下载启动器/更新器后单独生成）
+        # 可选：生成本地安装版（需要 Inno Setup 7；CI 在下载启动器/更新器后单独生成）
         $launcherExe = Join-Path $buildDir "MoonCancer.exe"
         $updaterExe = Join-Path $buildDir "Updater.exe"
-        $isccPath = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+        $isccPath = @(
+                "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe",
+                "${env:ProgramFiles}\Inno Setup 7\ISCC.exe"
+        ) | Where-Object { Test-Path $_ } | Select-Object -First 1
         if ((Test-Path $launcherExe) -and (Test-Path $updaterExe) -and (Test-Path $isccPath)) {
                 Write-Output "开始生成安装版..."
                 try {
@@ -138,7 +142,7 @@ try {
                 }
         }
         else {
-                Write-Output "跳过安装版：缺少 MoonCancer.exe / Updater.exe 或未安装 Inno Setup 6。"
+                Write-Output "跳过安装版：缺少 MoonCancer.exe / Updater.exe 或未安装 Inno Setup 7。"
         }
 
         Write-Output "构建完成。"

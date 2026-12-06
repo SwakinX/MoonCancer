@@ -25,12 +25,13 @@ APPLE_CHIPS = (IMGUI.GOLD, IMGUI.SILVER, IMGUI.BLUE, IMGUI.COPPER, IMGUI.COLORFU
 
 
 class ChipFlowLayout(QLayout):
-    """紧凑流式布局：胶囊按各自自然宽度逐行排布，heightForWidth 随行数自适应。
+    """紧凑排布：胶囊按各自自然宽度从左到右单行排列，超出容器宽度时由
+    chipBar 裁切，不换行。
 
     不用 qfluentwidgets FlowLayout——它是等宽卡片网格语义（widgetMinimumWidth
     分列后每项拉成等宽），不适配宽度各异的文本胶囊。"""
 
-    H_SPACING, V_SPACING = 6, 4
+    H_SPACING = 6
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -75,17 +76,12 @@ class ChipFlowLayout(QLayout):
     def _doLayout(self, rect, move):
         m = self.contentsMargins()
         x, y = rect.x() + m.left(), rect.y() + m.top()
-        right = rect.right() - m.right()
         row_h = 0
         for it in self._items:
             w, h = it.sizeHint().width(), it.sizeHint().height()
-            nx = x + w + self.H_SPACING
-            if nx - self.H_SPACING > right and row_h > 0:  # 本行放不下且已有内容
-                x, y, row_h = rect.x() + m.left(), y + row_h + self.V_SPACING, 0
-                nx = x + w + self.H_SPACING
             if move:
                 it.setGeometry(QRect(QPoint(x, y), QSize(w, h)))
-            x, row_h = nx, max(row_h, h)
+            x, row_h = x + w + self.H_SPACING, max(row_h, h)
         return y + row_h - rect.y() + m.bottom()
 
 
@@ -248,20 +244,17 @@ class BasicSettingCard(ExpandGroupSettingCard):
         self._summaryTimer = QTimer(self)
         self._summaryTimer.setInterval(1000)
         self._summaryTimer.timeout.connect(self._refreshSummary)
-        # 配置项摘要胶囊组：战斗数 + 三个开关（一子卡一枚），流式布局放不下
-        # 自动换行；开关以符号(✓开/✗关) + 配置名称表示，关闭为灰胶囊。各项
-        # valueChanged 直接驱动刷新（界面改值与切配置 load 后都即时生效）
+        # 配置项摘要胶囊组：战斗数 + 三个开关（一子卡一枚），单行排布，
+        # 超宽直接裁切不换行；开关以符号(✓开/✗关) + 配置名称表示，关闭为
+        # 灰胶囊。各项 valueChanged 直接驱动刷新（界面改值与切配置 load
+        # 后都即时生效）
         self.chipBar = QWidget(self.card)
         self.chipFlow = ChipFlowLayout(self.chipBar)
-        self.configChips = [QLabel(self.chipBar) for _ in range(5)]
+        self.configChips = [QLabel(self.chipBar) for _ in range(6)]
         for chip in self.configChips:
             chip.setObjectName('configChip')
             chip.setFixedHeight(22)
             self.chipFlow.addWidget(chip)
-        # 已选礼装图：平铺在下拉选项同尺寸的模板图标（无文字，纯图）
-        self.reisouChip = QLabel(self.chipBar)
-        self.reisouChip.setFixedHeight(22)
-        self.chipFlow.addWidget(self.reisouChip)
         self.card.vBoxLayout.removeWidget(self.card.titleLabel)
         titleRow = QHBoxLayout()
         titleRow.setContentsMargins(0, 0, 0, 0)
@@ -269,13 +262,25 @@ class BasicSettingCard(ExpandGroupSettingCard):
         titleRow.addWidget(self.card.titleLabel, 0, Qt.AlignLeft | Qt.AlignVCenter)
         titleRow.addWidget(self.chipBar, 1)
         self.card.vBoxLayout.insertLayout(0, titleRow)
+        # 已选礼装图放在摘要行右侧而非标题行：英文等长文案下标题行放不下
+        # 5 个胶囊 + 4 张图，会把图标挤到第二行；摘要行通常有富余宽度
+        self.reisouChip = QLabel(self.card)
+        self.reisouChip.setFixedHeight(22)
+        contentRow = QHBoxLayout()
+        contentRow.setContentsMargins(0, 0, 0, 0)
+        contentRow.setSpacing(8)
+        self.card.vBoxLayout.removeWidget(self.card.contentLabel)
+        self.card.contentLabel.setMinimumWidth(1)   # 摘要过长时让位给右侧图标
+        contentRow.addWidget(self.card.contentLabel, 1, Qt.AlignLeft | Qt.AlignVCenter)
+        contentRow.addWidget(self.reisouChip, 0, Qt.AlignRight | Qt.AlignVCenter)
+        self.card.vBoxLayout.addLayout(contentRow)
         # SettingCard 尾部 stretch 会把标题行右侧全部空间吃掉（chipBar 只剩
         # sizeHint 100px）——把拉伸权交给 vBox，尾 spacer 归零
         self.card.hBoxLayout.setStretch(2, 1)
         self.card.hBoxLayout.setStretch(4, 0)
         self.card.installEventFilter(self)
-        for item in (cfg.battleCount, cfg.useUpAP, cfg.useTeapot,
-                     cfg.eatApple, cfg.freeDaily, cfg.reisou):
+        for item in (cfg.battleCount, cfg.useUpAP, cfg.useTeapot, cfg.eatApple,
+                     cfg.freeDaily, cfg.dailyQuest, cfg.reisou):
             item.valueChanged.connect(self._refreshConfigChips)
         self._refreshConfigChips()
 
@@ -286,7 +291,7 @@ class BasicSettingCard(ExpandGroupSettingCard):
         return super().eventFilter(obj, e)
 
     def _adjustHeaderHeight(self):
-        """胶囊换行数变化 → chipBar 撑到流式布局实际高度，headerCard 同步定高
+        """胶囊恒为单行（超宽裁切），同步 chipBar 与 headerCard 定高
         （下限 70 为原生单行高度；46 为 title 行外上下留白与 content 行）"""
         w = self.chipBar.width()
         if w > 0:
@@ -316,7 +321,8 @@ class BasicSettingCard(ExpandGroupSettingCard):
     def _refreshConfigChips(self, *_):
         """各子卡一枚胶囊，顺序与卡片堆叠一致：⚔️ 战斗数 / 清体力 / 茶壶 /
         苹果类型（<img> 随类型换图，tr_option 走 OptionTexts 译文）/ 免费池 /
-        已选礼装图；开关 = ✅开/❌关 + 配置名称，关闭胶囊呈灰色（disabled 态）"""
+        日常任务类型（无任务时不显示）；开关 = ✅开/❌关 + 配置名称，关闭
+        胶囊呈灰色（disabled 态）；礼装图另排在摘要行右侧（_refreshReisouChip）"""
         t_free = self.tr('免费池')
         t_teapot, t_clearAP = self.tr('茶壶'), self.tr('清体力')
         t_times = self.tr('次')
@@ -328,6 +334,15 @@ class BasicSettingCard(ExpandGroupSettingCard):
         fill(next(chips), mark(cfg.useTeapot.value), t_teapot, cfg.useTeapot.value)
         fill(next(chips), APPLE_CHIPS[APPLE.get(cfg.eatApple.value, 3)].path(), tr_option(cfg.eatApple.value))
         fill(next(chips), mark(cfg.freeDaily.value), t_free, cfg.freeDaily.value)
+        daily = next(chips)
+        if cfg.dailyQuest.value == DAILYQUEST[0]:
+            # 无任务不占位：英文文案下 6 枚胶囊会超出标题行宽度被挤到第二行
+            daily.clear()
+            daily.setFixedWidth(0)
+            daily.hide()
+        else:
+            fill(daily, '📅', tr_option(cfg.dailyQuest.value))
+            daily.show()
         self._refreshReisouChip()
         self._adjustHeaderHeight()
 

@@ -216,6 +216,11 @@ class TrayApp(QObject):
                 reload_image_templates()
             except Exception as e:
                 logger.warning(f"检测模板加载失败: {e}")
+            try:
+                from scripts.detect.defs import reload_defs
+                reload_defs()
+            except Exception as e:
+                logger.warning(f"识别声明加载失败: {e}")
         # 资源未就绪（assets/manifest.json 缺失，如首次安装或手动删除）时
         # 无论自动检查开关如何，都触发一次资源更新
         try:
@@ -225,6 +230,11 @@ class TrayApp(QObject):
                 check_assets_update()
                 from common.image import reload_image_templates
                 reload_image_templates()
+                try:
+                    from scripts.detect.defs import reload_defs
+                    reload_defs()
+                except Exception as e:
+                    logger.warning(f"识别声明加载失败: {e}")
         except Exception as e:
             logger.warning(f"资源更新失败: {e}")
         try:

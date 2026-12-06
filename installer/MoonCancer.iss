@@ -1,4 +1,4 @@
-; MoonCancer 安装版脚本（Inno Setup 6）
+; MoonCancer 安装版脚本（Inno Setup 7）
 ; 编译示例：
 ;   ISCC.exe /DMyAppVersion=3.0.0 /DMyBuildDir=..\build /DMyOutputDir=..\build\installer installer\MoonCancer.iss
 
@@ -22,6 +22,13 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
+; 安装程序自身的文件属性版本（不写则 Setup.exe 版本信息为空）
+VersionInfoVersion={#MyAppVersion}
+VersionInfoProductVersion={#MyAppVersion}
+VersionInfoCompany={#MyAppPublisher}
+VersionInfoProductName={#MyAppName}
+VersionInfoDescription={#MyAppName} Setup
+VersionInfoOriginalFileName=MoonCancer_x64_v{#MyAppVersion}_Setup.exe
 ; 默认当前用户目录，安装向导里仍可改到其他可写路径
 DefaultDirName={localappdata}\Programs\MoonCancer
 DisableDirPage=no
@@ -46,8 +53,13 @@ AllowNoIcons=yes
 Name: "chinesesimplified"; MessagesFile: "ChineseSimplified.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+[CustomMessages]
+english.AdditionalIcons=Additional icons:
+english.CreateDesktopIcon=Create a desktop shortcut
+english.LaunchProgram=Launch %1
+
 [Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
 Source: "{#MyBuildDir}\app\*"; DestDir: "{app}\app"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -63,9 +75,19 @@ Type: filesandordirs; Name: "{app}\app"
 Type: filesandordirs; Name: "{app}\update"
 Type: files; Name: "{app}\Moon Cancer.exe"
 
+[UninstallDelete]
+; 卸载时清除运行期产物（Inno 默认只删安装清单内的文件，这些目录/文件不删会残留）
+Type: filesandordirs; Name: "{app}\config"
+Type: filesandordirs; Name: "{app}\logs"
+Type: filesandordirs; Name: "{app}\models"
+Type: filesandordirs; Name: "{app}\cache"
+Type: filesandordirs; Name: "{app}\update"
+Type: files; Name: "{app}\update_error.log"
+
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent
+; 程序与启动器都要求管理员权限，非提权 Setup 用 CreateProcess 启动会报 740，改用 ShellExecute 触发 UAC
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent shellexec

@@ -317,6 +317,15 @@ def apply_defs(cls, region=None):
     return table
 
 
+def reload_defs(targets=None):
+    """资源同步完成后无条件重读并挂载（启动时文件缺失的兜底路径）。"""
+    global _LOADED_MTIMES
+    targets = targets if targets is not None else _default_targets()
+    for cls, region in targets:
+        apply_defs(cls, region)
+    _LOADED_MTIMES = _current_mtimes()
+
+
 # ---------- 热重载（每轮任务启动经 TaskContext.reload_config 调用） ----------
 
 def _current_mtimes():
