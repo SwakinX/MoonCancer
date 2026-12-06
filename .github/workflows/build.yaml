@@ -104,11 +104,15 @@ jobs:
 
       - name: Build with Nuitka
         id: build
+        env:
+          PYTHONIOENCODING: utf-8
         shell: pwsh
         run: |
           cd ${{ github.workspace }}
           uv run devTools\replace.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           .\build.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-ChildItem -Path build 
           Add-Content -Path $env:GITHUB_OUTPUT -Value "buildPath=${{ github.workspace }}\build"
 
