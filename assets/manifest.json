@@ -1,20 +1,20 @@
 {
-    "version": "1.0.8",
+    "version": "1.0.9",
     "files": [
         {
             "path": "config/config.yaml",
-            "size": 4420,
-            "md5": "d918d4c3d9be93b15b22600d1afd4a8b"
+            "size": 4238,
+            "md5": "bb02c38af5e5f9df3dca9aba8561b96b"
         },
         {
             "path": "config/detect.JP.json",
-            "size": 148,
-            "md5": "7f788928d165de677969adfebf68a392"
+            "size": 140,
+            "md5": "fa7572c82d66e367fb778b7ad9126d74"
         },
         {
             "path": "config/detect.json",
-            "size": 21237,
-            "md5": "e2ce37b531d48b35def11cfa7b4c282f"
+            "size": 20490,
+            "md5": "dd74cecc7beefac051d6a309f2e78716"
         },
         {
             "path": "config/detect_meta.json",
@@ -23,8 +23,8 @@
         },
         {
             "path": "config/voice_roles.json",
-            "size": 3489,
-            "md5": "fa7d471c126eaefe9ddf98eccf44d616"
+            "size": 3371,
+            "md5": "d8ec6d6d47bc8b03bfad3b990d503a4d"
         },
         {
             "path": "images/addfriend.png",

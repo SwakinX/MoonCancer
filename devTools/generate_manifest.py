@@ -5,12 +5,18 @@ import hashlib
 import argparse
 from pathlib import Path
 script_dir = Path(__file__).parent.parent
-def compute_file_md5(file_path):
-    md5_hash = hashlib.md5()
-    with open(file_path, 'rb') as f:
-        for chunk in iter(lambda: f.read(8192), b''):
-            md5_hash.update(chunk)
-    return md5_hash.hexdigest()
+TEXT_SUFFIXES = {'.json', '.yaml', '.yml', '.txt', '.ini', '.md', '.py', '.qss', '.cfg', '.conf'}
+
+def read_for_manifest(file_path):
+    """按 Git 仓库实际存储的字节计算。
+
+    raw.githubusercontent.com 返回仓库里的 LF 内容，而 Windows 工作区可能因
+    .gitattributes 的 eol=crlf 是 CRLF，直接对工作区文件算 MD5 会永远对不上。
+    """
+    data = file_path.read_bytes()
+    if file_path.suffix.lower() in TEXT_SUFFIXES:
+        data = data.replace(b'\r\n', b'\n')
+    return data
 
 def generate_manifest(assets_dir=str(script_dir / 'assets'), output_file=str(script_dir / 'assets' / 'manifest.json'), version="1.0.0"):
     files = []
@@ -23,8 +29,9 @@ def generate_manifest(assets_dir=str(script_dir / 'assets'), output_file=str(scr
                 continue
             full_path = Path(root) / filename
             rel_path = str(full_path.relative_to(assets_dir)).replace('\\', '/')
-            file_size = full_path.stat().st_size
-            file_md5 = compute_file_md5(full_path)
+            data = read_for_manifest(full_path)
+            file_size = len(data)
+            file_md5 = hashlib.md5(data).hexdigest()
             files.append({
                 "path": rel_path,
                 "size": file_size,
