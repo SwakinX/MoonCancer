@@ -214,7 +214,7 @@ def back_to_home(timeout=None):
     if Detect(.5).isTerminal():
         current_device().touch((0.98,0.145),500)
         return
-    current_device().touch((0.93,0.9),500)
+    current_device().touch((0.93,0.9),800)
     current_device().perform('X',(1000,))
     _wait_until(lambda: Detect(.5).isMenu(), timeout, '等待主界面')
 
@@ -237,7 +237,7 @@ def planting_apples():
 def daily_gacha():
     "抽友情池"
     while Detect(0,1).isMenu():
-        current_device().touch((0.93,0.9),500)
+        current_device().touch((0.93,0.9),800)
     current_device().perform('Z',(1000,))
     while not Detect(.5).isMenu():pass
     while True:
@@ -1165,11 +1165,10 @@ def daily(cfg=None):
         daily_gacha()
     else: logger.info("跳过抽每日免费")
     current_device().touch((0.98,0.145), 300)
-    stormCanisters = 3
-    # stormCanisters = Detect().getStormCanisters()
-    # if stormCanisters is None or stormCanisters == 0:
-    #     logger.warning("风暴罐为0")
-    #     return None, None
+    stormCanisters = Detect().getStormCanisters()
+    if stormCanisters is None or stormCanisters == 0:
+        logger.warning("风暴罐为0")
+        return None, None
     match DAILYQUEST.index(cfg.dailyQuest.value):
         case 0:
             return logger.info('无日常任务'), None

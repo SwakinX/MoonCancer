@@ -3,8 +3,8 @@ AUTHOR = "Swakin"
 # 版本唯一权威源：__semver__（语义版本；pyproject 由 testGUI 版本工具同步为第二副本，
 # version.ini 由构建流程派生）
 # BUILD_DATE（构建日期）由 testGUI 版本工具发版时写入；VERSION 为显示派生（勿手改）
-__semver__ = "3.0.0"
-BUILD_DATE = "261205"
+__semver__ = "3.0.1"
+BUILD_DATE = "261210"
 VERSION = f"{__semver__} {BUILD_DATE}"
 AUTHOR_URL = "https://swakinx.github.io"
 HELP_URL = "https://swakinx.github.io/posts/mooncancer0/"
