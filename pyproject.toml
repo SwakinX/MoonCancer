@@ -4,7 +4,7 @@ version = "3.0.1"
 description = "MoonCancer BB亲小助手"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
-requires-python = ">=3.10"
+requires-python = ">=3.11,<3.13"
 dependencies = [
     "psutil",
     "requests",
@@ -19,8 +19,8 @@ dependencies = [
     "regex",
     "soundfile",
     "sounddevice",
-    "edge-tts>=7.3.1",
-    "onnxruntime",
+    "edge-tts>=7.4.2",
+    "onnxruntime>=1.12.0",
     "pyqttoast-enhanced",
 ]
 
