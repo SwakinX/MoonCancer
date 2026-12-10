@@ -33,6 +33,8 @@ $nofollowAiohttp = @(
         'aiohttp.web_response', 'aiohttp.web_routedef', 'aiohttp.web_runner', 'aiohttp.web_server',
         'aiohttp.web_urldispatcher', 'aiohttp.web_ws', 'aiohttp.worker'
 ) -join ','
+# 排除-OpenVINO：应用只使用推理 Core，不包含模型转换工具链（避免跟随 TensorFlow 等可选后端）
+$nofollowOpenvino = 'openvino.tools.ovc'
 
 try {
         # 读取版本号
@@ -59,7 +61,7 @@ try {
 
         # 使用 Nuitka 编译 Python 脚本（包含/排除列表见文件开头的变量定义）
         Write-Output "开始编译"
-        uv run --no-dev  --group build -m nuitka --msvc=latest --standalone --include-windows-runtime-dlls=yes --windows-console-mode=attach --remove-output --windows-icon-from-ico=$iconPath --output-dir=$buildDir --output-folder-name=MoonCancer --output-filename=MoonCancer.exe --include-data-files=$rapidocrYamlPath=rapidocr/ --assume-yes-for-downloads --windows-uac-admin --enable-plugin=pyside6 --include-module=$includeModules --nofollow-import-to=$nofollowRapidocr --nofollow-import-to=$nofollowMisc --nofollow-import-to=$nofollowAiohttp --company-name=SwakinX --product-name=MoonCancer --file-description="MoonCancer BB亲小助手" --file-version=$versionNumber --product-version=$versionNumber --copyright=Swakin --trademarks=SwakinX --main=$MoonCancerPyPath
+        uv run --no-dev  --group build -m nuitka --msvc=latest --standalone --include-windows-runtime-dlls=yes --windows-console-mode=attach --remove-output --windows-icon-from-ico=$iconPath --output-dir=$buildDir --output-folder-name=MoonCancer --output-filename=MoonCancer.exe --include-data-files=$rapidocrYamlPath=rapidocr/ --assume-yes-for-downloads --windows-uac-admin --enable-plugin=pyside6 --include-module=$includeModules --nofollow-import-to=$nofollowRapidocr --nofollow-import-to=$nofollowMisc --nofollow-import-to=$nofollowAiohttp --nofollow-import-to=$nofollowOpenvino --company-name=SwakinX --product-name=MoonCancer --file-description="MoonCancer BB亲小助手" --file-version=$versionNumber --product-version=$versionNumber --copyright=Swakin --trademarks=SwakinX --main=$MoonCancerPyPath
         if ($LASTEXITCODE -ne 0) {
                 Copy-Item -Path nuitka-crash-report.xml -Destination $buildDir -Force 
                 throw "Nuitka 编译失败。"
@@ -100,10 +102,9 @@ try {
                 $destinationFilePath = Join-Path -Path $openvinoLibsDistPath -ChildPath $file
                 Copy-Item -Path $sourceFilePath -Destination $destinationFilePath -Force 
         }
-        # 清理 frontend 目录，只保留 tensorflow 文件夹
+        # 删除不需要的 OpenVINO frontend 目录
         if (Test-Path $openvinoFrontendDistPath) {
-                Get-ChildItem -Path $openvinoFrontendDistPath -Directory | Where-Object { $_.Name -ne 'tensorflow' } | Remove-Item -Recurse -Force
-                Get-ChildItem -Path $openvinoFrontendDistPath -File | Remove-Item -Force
+                Remove-Item -Path $openvinoFrontendDistPath -Recurse -Force
         }
 
         # Write-Output "开始复制文件..."
