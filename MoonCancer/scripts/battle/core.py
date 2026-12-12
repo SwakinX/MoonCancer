@@ -1167,11 +1167,10 @@ def daily(cfg=None):
     current_device().touch((0.98,0.145), 300)
     stormCanisters = Detect().getStormCanisters()
     if stormCanisters is None or stormCanisters == 0:
-        logger.warning("风暴罐为0")
-        return None, None
+        return 0, None
     match DAILYQUEST.index(cfg.dailyQuest.value):
         case 0:
-            return logger.info('无日常任务'), None
+            return None, None
         case 1:
             notify_set_content(QCoreApplication.translate('fgoCore', '进入白纸化本'), None)
             try:

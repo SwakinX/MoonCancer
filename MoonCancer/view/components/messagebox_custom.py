@@ -1,7 +1,7 @@
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtWidgets import QLabel,QFileDialog, QApplication
-from PySide6.QtGui import QPixmap, QDesktopServices
-from qfluentwidgets import MessageBox, LineEdit, BodyLabel, EditableComboBox,FluentStyleSheet,PushButton
+from PySide6.QtGui import QPixmap, QDesktopServices, QTextOption
+from qfluentwidgets import MessageBox, LineEdit, BodyLabel, EditableComboBox, FluentStyleSheet, PushButton, TextBrowser
 from common.const import VERSION, FEEDBACK_URL, AUTHOR_URL, AUTHOR, SPONSOR_URL
 from common.logger import get_logger
 from scripts.task.schedule import ScriptStop
@@ -110,8 +110,19 @@ class MessageBoxUpdate(MessageBox):
         if parent is None:
             parent = QApplication.activeWindow()
         super().__init__(self.tr("更新"), content, parent)
-        self.contentLabel.adjustSize()
-        self.contentLabel.setMaximumSize(700,500)
+        self.textLayout.removeWidget(self.contentLabel)
+        self.contentLabel.clear()
+        self.contentLabel.hide()
+
+        self.markdownBrowser = TextBrowser(self)
+        self.markdownBrowser.setMarkdown(content)
+        self.markdownBrowser.setWordWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
+        self.markdownBrowser.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.markdownBrowser.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.markdownBrowser.setOpenExternalLinks(True)
+        self.markdownBrowser.setMinimumSize(480, 240)
+        self.markdownBrowser.setMaximumSize(700, 500)
+        self.textLayout.addWidget(self.markdownBrowser, 0, Qt.AlignmentFlag.AlignTop)
         self.yesButton.setText(self.tr('确定'))
         self.cancelButton.setText(self.tr('取消'))
 

@@ -388,7 +388,10 @@ class TaskManager(QObject):
         match task_type:
             case TaskType.DAILY:
                 stormCanisters, loc = core.daily(cfg)
-                if loc == '种苹果':
+                if stormCanisters == 0:
+                    result = None
+                    msg = self.tr("风暴罐为0，日常任务终止")
+                elif loc == '种苹果':
                     # 种苹果在日常流程内已完成，不进入战斗
                     result = True
                     msg = self.tr("每日任务完成")

@@ -59,6 +59,9 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
 
       - name: Cache Nuitka
         uses: actions/cache@v4
@@ -169,13 +172,74 @@ jobs:
           Add-Content -Path $env:GITHUB_OUTPUT -Value "zipPath=$zipName"
         id: zip
 
+      - name: Generate release notes from commits
+        id: notes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $previousTag = git describe --tags --abbrev=0 HEAD^ 2>$null
+          if ($LASTEXITCODE -eq 0 -and $previousTag) {
+            $range = "$previousTag..HEAD"
+            $heading = "Changes since $previousTag"
+          } else {
+            $range = "HEAD"
+            $heading = "Changes"
+          }
+
+          $categories = [ordered]@{
+            "新功能" = [System.Collections.Generic.List[string]]::new()
+            "问题修复" = [System.Collections.Generic.List[string]]::new()
+            "性能优化" = [System.Collections.Generic.List[string]]::new()
+            "文档" = [System.Collections.Generic.List[string]]::new()
+            "构建与维护" = [System.Collections.Generic.List[string]]::new()
+            "其他变更" = [System.Collections.Generic.List[string]]::new()
+          }
+
+          $commits = @(git log --no-merges --format="%H`t%s" $range)
+          foreach ($commit in $commits) {
+            $parts = $commit -split "`t", 2
+            if ($parts.Count -ne 2) { continue }
+            $sha = $parts[0]
+            $subject = $parts[1]
+            $category = switch -Regex ($subject) {
+              '^(feat|feature)(\([^)]*\))?!?:' { "新功能"; break }
+              '^fix(\([^)]*\))?!?:' { "问题修复"; break }
+              '^perf(\([^)]*\))?!?:' { "性能优化"; break }
+              '^docs?(\([^)]*\))?!?:' { "文档"; break }
+              '^(build|ci|chore|refactor|style|test)(\([^)]*\))?!?:' { "构建与维护"; break }
+              default { "其他变更" }
+            }
+            $url = "https://github.com/${{ github.repository }}/commit/$sha"
+            $categories[$category].Add("- [$subject]($url)")
+          }
+
+          if (($categories.Values | ForEach-Object Count | Measure-Object -Sum).Sum -eq 0) {
+            throw "没有找到可用于生成 Release 说明的提交。"
+          }
+
+          $body = [System.Collections.Generic.List[string]]::new()
+          $body.Add("## $heading")
+          foreach ($category in $categories.Keys) {
+            if ($categories[$category].Count -gt 0) {
+              $body.Add("")
+              $body.Add("### $category")
+              $body.AddRange($categories[$category])
+            }
+          }
+
+          $delimiter = [guid]::NewGuid().ToString()
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "body<<$delimiter"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value ($body -join "`n")
+          Add-Content -Path $env:GITHUB_OUTPUT -Value $delimiter
+
       - name: Create Release
         if: success() && needs.check.outputs.tag != ''
         uses: ncipollo/release-action@v1
         with:
           tag: ${{ needs.check.outputs.tag }}
           name: Release ${{ needs.check.outputs.tag }}
-          generateReleaseNotes: true
+          generateReleaseNotes: false
+          body: ${{ steps.notes.outputs.body }}
           artifacts: |
             ${{ steps.zip.outputs.zipPath }}
             ${{ steps.build.outputs.setupPath }}
