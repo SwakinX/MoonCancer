@@ -705,7 +705,7 @@
     },
     "getServantCount": {
       "impl": "python",
-      "desc": "获取场上从者数量（OCR 文本计数，上限 6）；JP 子类按 'L' 计数覆盖实现",
+      "desc": "获取场上从者数量（OCR 文本计数，上限 6；OCR 失败返回 -1）；JP 子类按 'L' 计数覆盖实现",
       "tags": ["战斗"],
       "returns": "int"
     },

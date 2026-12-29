@@ -9,6 +9,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple, Union
 
@@ -373,6 +374,8 @@ class MuMuManager(SimulatorManager):
         return info.get("state")
 
     def launch_app(self, instance_id: int, packages: str):
+        if not packages or not re.fullmatch(r'[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*', packages):
+            return False
         self.get_manager_path()
         res = self.get_app_state(instance_id, packages)
         if res and 'not_installed' in res:
@@ -380,7 +383,35 @@ class MuMuManager(SimulatorManager):
         proc = safe_run([self.manager_path, "control", "-v", str(instance_id), "app", "launch", "-pkg", packages])
         if proc.returncode != 0:
             return logger.warning(f"运行App失败: {proc.stdout}")
-        return True
+        # MuMu 的 app launch 对个别包（如国服 FGO，launcher activity 为
+        # .EmptyClass）返回 errcode 0 却没真正拉起：短暂轮询后仍非 running
+        # 时改用 adb 兜底，否则上层只会看到"启动成功但游戏未运行"
+        return self._wait_app_running(instance_id, packages) or self._launch_app_by_adb(instance_id, packages)
+
+    def _wait_app_running(self, instance_id, packages):
+        for _ in range(4):
+            time.sleep(0.5)
+            if self.get_app_state(instance_id, packages) == 'running':
+                return True
+        return False
+
+    def _launch_app_by_adb(self, instance_id: int, packages: str) -> bool:
+        """adb monkey 兜底启动。
+
+        不用 MuMuManager 的 adb 子命令：它会把 -c 当作自身参数吞掉（实测
+        `adb -v 0 shell monkey -p <pkg> -c ...` 报 unknown command）；改用
+        fastcap ADB 直连实例端口。ADB 构造即 connect"""
+        try:
+            from scripts.device.fastcap.adb import ADB
+            address = self.get_adb_port(instance_id)
+            if not address:
+                return False
+            ADB(address).shell(
+                f'monkey -p {packages} -c android.intent.category.LAUNCHER 1')
+            return self._wait_app_running(instance_id, packages)
+        except Exception as e:
+            logger.warning(f"adb 启动App失败: {e}")
+            return False
 
 
 @dataclass

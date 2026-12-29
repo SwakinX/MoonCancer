@@ -110,7 +110,10 @@ class ScreenKnowledgeMixin:
         ))
     
     def getServantCount(self):
-        return res if (res:= self._ocrSingleText((0.03, 0.72, 0.95, 0.765)).count('级')) <=6 else 6
+        text = self._ocrSingleText((0.03, 0.72, 0.95, 0.765))
+        if not text:
+            return -1   # OCR 失败（空串/低置信）：未知，避免误判为 0 骑
+        return min(text.count('级'), 6)
     def getTurn(self):
         """获取当前回合阶段"""
         return int(res) if (res:= self._ocrInt((0.69, 0.115, 0.72, 0.154))) else None

@@ -453,7 +453,7 @@ def build_meta():
                          key=lambda m: m['name'])
     return {
         'source': SOURCE_REF,
-        'source_sha1': hashlib.sha1(REGIONS_PATH.read_bytes()).hexdigest()[:12],
+        'source_sha1': hashlib.sha1(source.encode('utf-8')).hexdigest()[:12],
         'methods': methods,
     }
 

@@ -711,7 +711,10 @@ class XDetectJP(DetectBase):
         if not self.isMenu(): return None
         return self._parseAPText(self._ocrSingleText((0.168, 0.915, 0.25, 0.955)))
     def getServantCount(self):
-        return res if (res:= self._ocrSingleText((0.03, 0.72, 0.95, 0.765)).count('L')) <=6 else 6
+        text = self._ocrSingleText((0.03, 0.72, 0.95, 0.765))
+        if not text:
+            return -1   # OCR 失败（空串/低置信）：未知，避免误判为 0 骑
+        return min(text.count('L'), 6)
 
 
 from scripts.detect.defs import DefsError, apply_defs  # noqa: E402
