@@ -14,7 +14,7 @@
   （镜像首个"主令牌"），启动接力（main.py）与设置页旧调用零改动；
 - token 生成/回填/失效语义不变：apiEnable 首开生成主令牌；重生成仅轮换主令牌
   （保留其余令牌）；文件一变即生效（按 mtime/size 缓存，无需重启）；
-- /v1/status 豁免鉴权（就绪探测用，不含敏感数据——server 路由表标注）。
+- MCP 局域网模式对整个端点鉴权，本机模式仅监听回环。
 
 路径约定：config 目录取 common.config.config_dir（仓库根/config，绝对路径，
 与配置方案目录同源）。测试经 monkeypatch _config_dir 指向临时目录。
@@ -29,11 +29,7 @@ from .errors import UNAUTHORIZED, VALIDATION, ApiError
 
 logger = logging.getLogger('MC.api.auth')
 
-# 令牌名审计：check_auth 命中的令牌名按线程带回（server 统一层动作日志
-# 消费——[API] {method}{path} token={name} cfg={cfg}，契约 §5.4）。不改
-# check_auth 返回值（现有调用零波及）。ThreadingHTTPServer 每连接一线程且
-# keep-alive 复用线程：仅在成功命中时写入，401 路径不更新——server 只在
-# check_auth 成功返回后读取，不会读到陈旧名。
+# 保留同步调用方的线程本地记录。MCP 通过请求 scope 传递令牌名。
 _auth_local = threading.local()
 
 

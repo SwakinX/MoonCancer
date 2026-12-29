@@ -97,6 +97,8 @@ class ApiSettingCardsSmoke(unittest.TestCase):
         ui.apiPortCard._commit_text('20000')
         self.assertEqual(int(cfgGUI.apiPort.value), 20000)
         self.assertEqual(int(port.currentData()), 20000)
+        if not cfgGUI.apiLan.value:
+            self.assertEqual(ui.apiPortCard.contentLabel.text(), 'http://127.0.0.1:20000/mcp')
         # 非法输入（非数字/越界）→ 静默回退当前配置值
         ui.apiPortCard._commit_text('abc')
         self.assertEqual(int(cfgGUI.apiPort.value), 20000)
@@ -168,6 +170,48 @@ class ApiSettingCardsSmoke(unittest.TestCase):
         self.assertEqual(auth.read_api_config()['token'], TOKEN2)
 
     # ---- 开关切换调用 start/stop（monkeypatch，不起真服务） ----
+
+    def test_copy_mcp_address(self):
+        from view import setting_interface as settings
+        button = self.ui.apiCopyButton
+        self.assertIs(button.parent(), self.ui.apiPortCard)
+        clipboard = QApplication.clipboard()
+        with mock.patch.object(server, 'start_server'), mock.patch.object(server, 'stop_server'), \
+                mock.patch.object(settings, 'InfoBar'), mock.patch.object(settings, '_lan_addresses') as hosts, \
+                mock.patch.object(server, 'api_port', return_value=28765):
+            self.ui.apiLanCard.setChecked(False)
+            button.click()
+            self.assertEqual(clipboard.text(), 'http://127.0.0.1:28765/mcp')
+            hosts.return_value = [('Wi-Fi', '192.168.1.20')]
+            self.ui.apiLanCard.setChecked(True)
+            button.click()
+            self.assertEqual(clipboard.text(), 'http://192.168.1.20:28765/mcp')
+            hosts.return_value.append(('Ethernet', '10.0.0.8'))
+            with mock.patch.object(settings.RoundMenu, 'exec'), \
+                    mock.patch.object(settings.RoundMenu, 'addAction') as add:
+                button.click()
+                add.call_args_list[1].args[0].trigger()
+            self.assertEqual(clipboard.text(), 'http://10.0.0.8:28765/mcp')
+            hosts.return_value = []
+            button.click()
+            self.assertEqual(clipboard.text(), 'http://10.0.0.8:28765/mcp')
+            self.ui.apiLanCard.setChecked(False)
+
+    def test_lan_switch_restarts_enabled_service(self):
+        with mock.patch.object(server, 'start_server') as start, mock.patch.object(server, 'stop_server') as stop, \
+                mock.patch('view.setting_interface.InfoBar'):
+            self.ui.apiEnableCard.setChecked(True)
+            self.ui.apiLanCard.setChecked(False)
+            start.reset_mock()
+            stop.reset_mock()
+            self.assertFalse(self.ui.apiTokenCard.isEnabled())
+            self.ui.apiLanCard.setChecked(True)
+            self.assertTrue(cfgGUI.apiLan.value)
+            self.assertTrue(self.ui.apiTokenCard.isEnabled())
+            stop.assert_called_once()
+            start.assert_called_once()
+            self.ui.apiLanCard.setChecked(False)
+            self.assertFalse(cfgGUI.apiLan.value)
 
     def test_enable_toggle_calls_server(self):
         with mock.patch.object(server, 'start_server', return_value=True) as m_start, \

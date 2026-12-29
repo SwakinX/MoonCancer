@@ -69,17 +69,14 @@ class Device:
             ctx = resolve_ui_ctx()
         old = ctx.device
         if old is not None:
-            if old.simulatorType == cfg.simulatorType.value and old.available:
+            if (old.simulatorType == cfg.simulatorType.value and old.I.device == cfg.device.value
+                    and old.I.instance_id == cfg.instanceID.value and old.I.startCmdline == cfg.launchCmdline.value
+                    and old.available):
                 # 复用已建立的连接，但配置可能已被修改，刷新快照字段
                 old.I.hydrate(cfg)
                 return old
-            # 模拟器类型变更或连接失效：销毁后重建
-            try:
-                old.I.reset()
-            except Exception:
-                pass
-            if ctx is not None:
-                ctx.device = None
+            # 连接目标变化时清理旧连接及其进程句柄，不停止当前任务。
+            ctx.release_device()
         values = {
             'device': cfg.device.value,
             'launchCmdline': cfg.launchCmdline.value,

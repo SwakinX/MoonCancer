@@ -104,25 +104,25 @@ class TitleBar(MSFluentTitleBar):
                              self.window())
             if not box.exec():
                 return
-            def worker():
-                task_service.force_stop_all()
-                signal.tray_notify.emit(self.tr('强制结束'), self.tr('所有任务已结束，运行时状态已重置'), 'info', 5000)
-            threading.Thread(target=worker, daemon=True, name='ForceStopAll').start()
-            return
-        # 无运行任务：仅当存在已初始化状态时提供重置
-        from scripts.task.context import runtime_state_dirty
-        if not runtime_state_dirty():
-            Info_Bar.createWarningInfoBar(self.window(), self.tr('当前没有运行中的任务'))
-            return
-        box = MessageBox(self.tr('重置运行时状态'),
-                         self.tr('将断开所有已初始化的设备连接并重置运行时状态，下次启动任务时重新初始化，确定？'),
-                         self.window())
-        if not box.exec():
-            return
+        else:
+            from scripts.task.context import runtime_state_dirty
+            if not runtime_state_dirty():
+                Info_Bar.createWarningInfoBar(self.window(), self.tr('当前没有运行中的任务'))
+                return
+            box = MessageBox(self.tr('重置运行时状态'),
+                             self.tr('将断开所有已初始化的设备连接并重置运行时状态，下次启动任务时重新初始化，确定？'),
+                             self.window())
+            if not box.exec():
+                return
+
         def worker():
-            task_service.reset_runtime_state()
-            signal.tray_notify.emit(self.tr('重置完成'), self.tr('运行时状态已重置'), 'info', 5000)
-        threading.Thread(target=worker, daemon=True, name='ResetRuntime').start()
+            result = task_service.force_stop_all()
+            if result['success']:
+                signal.tray_notify.emit(self.tr('重置完成'), self.tr('运行时状态已重置'), 'info', 5000)
+            else:
+                names = '、'.join(result['still_running'] + result['reset_failed'])
+                signal.tray_notify.emit(self.tr('重置未完成'), names, 'warning', 5000)
+        threading.Thread(target=worker, daemon=True, name='ForceStopAll').start()
 
     def cancel(self):
         """Cancel the current plan"""

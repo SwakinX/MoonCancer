@@ -74,7 +74,7 @@ def resolve_and_set_startup_config(args) -> bool:
     return True
 
 def relay_task_to_running_instance(args) -> bool:
-    """启动接力（契约 §7）：检测到已有实例时，把 CLI 任务参数经 /v1/task/start
+    """启动接力（契约 §7）：检测到已有实例时，把 CLI 任务参数经 /relay
     转交给现有实例后本实例退出（启动命令幂等——插件无需关心程序跑没跑）。
 
     仅当 config/api.json 可读（API 启用过才会生成）且带 --task 时尝试；
@@ -94,7 +94,7 @@ def relay_task_to_running_instance(args) -> bool:
         if getattr(args, 'config', None):
             body['cfg'] = args.config
         req = _rq.Request(
-            f'http://127.0.0.1:{cfg["port"]}/v1/task/start',
+            f'http://127.0.0.1:{cfg["port"]}/relay',
             data=_json.dumps(body, ensure_ascii=False).encode('utf-8'),
             headers={'Authorization': f'Bearer {cfg.get("token")}',
                      'Content-Type': 'application/json'},
@@ -135,7 +135,7 @@ if __name__ == '__main__':
         if notify_existing_instance():
             logger.info('MoonCancer 已在运行，已通知其显示窗口，本实例退出')
             # 启动接力（契约 §7）：API 已启用（config/api.json 存在）且带 --task 时，
-            # 把任务参数 POST /v1/task/start 给现有实例；失败回退唤窗路径，均退出码 0
+            # 把任务参数 POST /relay 给现有实例；失败回退唤窗路径，均退出码 0
             relay_task_to_running_instance(args)
             sys.exit(0)
         single_instance_armed = claim_single_instance()

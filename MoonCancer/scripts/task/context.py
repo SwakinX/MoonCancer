@@ -254,25 +254,31 @@ def runtime_state_dirty() -> bool:
     return False
 
 
-def force_stop_all(timeout: float = 15):
-    """强制结束所有任务并重置运行时状态（标题栏"强制结束"按钮）。
-
-    阻塞调用，建议在后台线程执行。上下文保留注册（日志/配置），
-    设备连接销毁，下次启动任务时自动重新初始化。返回处理过的上下文列表。"""
+def force_stop_all(timeout: float = 15) -> dict:
+    """先广播停止。仍有在用连接时保留共享池，允许稍后再次重置。"""
     contexts = all_contexts()
-    for ctx in contexts:
+    running = [c for c in contexts if c.is_running]
+    for ctx in running:
+        if ctx.run is not None:
+            ctx.run.force_stop = True  # 排空上一轮辅助线程期间可能尚未创建新令牌
         ctx.schedule.stop('Force stop', kind=StopKind.FORCE_STOP)
+    for ctx in running:
+        ctx._thread.join(timeout=timeout)
+    pending = [c.name for c in running if c.is_running]
+    reset, failed = [], []
     for ctx in contexts:
-        t = ctx._thread
-        if t is not None and t.is_alive():
-            t.join(timeout=timeout)
-    for ctx in contexts:
+        if ctx.name in pending:
+            continue
         try:
-            ctx.reset_device(wait=False, timeout=0)
+            ok = ctx.reset_device(wait=False, timeout=0)
+            (failed if ok is False else reset).append(ctx.name)
         except Exception:
-            pass
-    reset_runtime_state()
-    return contexts
+            failed.append(ctx.name)
+    if not pending:
+        reset_runtime_state()
+    return {'success': not pending and not failed, 'still_running': pending,
+            'stopped': [c.name for c in running if c.name not in pending],
+            'reset': reset, 'reset_failed': failed}
 
 
 class TaskContext:
@@ -317,6 +323,8 @@ class TaskContext:
         self.guardian_thread = None
         self.skip_thread = None
         self._thread = None
+        self.run = None
+        self.last_api_task = None
         self._log_handler = None
         self._attach_log_handler()
 
@@ -378,6 +386,7 @@ class TaskContext:
         同步 fuse.max。"""
         if not overrides:
             return
+        self.release_if_changed(overrides)
         self._override_backup = {attr: getattr(self.cfg, attr).value for attr in overrides}
         self._override_fuse_backup = self.fuse.max if 'fuseFrames' in overrides else None
         self._active_override = dict(overrides)
@@ -396,6 +405,7 @@ class TaskContext:
                                        self._override_fuse_backup)
         if not overrides:
             return
+        self.release_if_changed(backup)
         self._active_override = None
         self._override_backup = None
         self._override_fuse_backup = None
@@ -427,6 +437,15 @@ class TaskContext:
                 self._thread.join(timeout=timeout)
                 if self._thread.is_alive():
                     print(f'[Context] config {self.name} task thread did not exit in {timeout}s')
+        return self.release_device()
+
+    def release_if_changed(self, values):
+        """启动或连接目标变化时，防止后续操作沿用上一实例的连接和进程。"""
+        keys = ('device', 'instanceID', 'simulatorType', 'launchCmdline', 'packageName', 'vmProcessName')
+        if any(k in values and values[k] != getattr(self.cfg, k).value for k in keys):
+            self.release_device()
+
+    def release_device(self):
         dev, self.device = self.device, None
         self.restart_thread = None
         self.ce_pid = None
@@ -434,6 +453,7 @@ class TaskContext:
         self.cheat_engine = None  # 设备已销毁，缓存的附加句柄一并作废
         if dev is None:
             return
+        ok = True
         # 同步移除 DeviceBase.connections 池条目（防滞留旧实例被 UI 路径复用）
         from scripts.device.base import DeviceBase
         for k in [k for k, v in DeviceBase.connections.items() if v is dev.I]:
@@ -449,11 +469,12 @@ class TaskContext:
                 elif hasattr(pm, 'close'):
                     pm.close()
         except Exception:
-            pass
+            ok = False
         try:
             dev.I.reset()
         except Exception:
-            pass
+            ok = False
+        return ok
 
     # ---------- 执行状态 ----------
     def reset_execution_state(self):

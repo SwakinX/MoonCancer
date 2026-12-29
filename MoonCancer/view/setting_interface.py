@@ -1,12 +1,12 @@
 # coding:utf-8
-from qfluentwidgets import (SettingCardGroup,
+from qfluentwidgets import (SettingCardGroup, PushButton, RoundMenu, Action,
                             OptionsSettingCard, SwitchSettingCard,
                             HyperlinkCard, PrimaryPushSettingCard, ComboBoxSettingCard, ExpandLayout, CustomColorSettingCard,
                             setTheme, setThemeColor, InfoBar)
 from qfluentwidgets import FluentIcon as FIF
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QWidget, QLabel
+from PySide6.QtWidgets import QApplication, QWidget, QLabel
 from common.const import HELP_URL, FEEDBACK_URL, AUTHOR, VERSION, YEAR, SIMULATORS, REGION
 from common.config import cfg, is_win11, cfgGUI
 from common.logger import set_debug_log, get_logger
@@ -25,6 +25,20 @@ from scripts.task.context import all_contexts, get_or_create_context
 from .components.info_bar import Info_Bar, resolve_ui_parent
 
 logger = get_logger("SettingInterface")
+
+
+def _lan_addresses():
+    import ipaddress
+    import socket
+    import psutil
+
+    active = {name for name, stats in psutil.net_if_stats().items() if stats.isup}
+    for name, entries in psutil.net_if_addrs().items():
+        for entry in entries:
+            if name in active and entry.family == socket.AF_INET:
+                ip = ipaddress.ip_address(entry.address)
+                if ip.is_private and not (ip.is_loopback or ip.is_link_local or ip.is_unspecified):
+                    yield name, entry.address
 
 
 def _reset_current_config_device():
@@ -176,35 +190,46 @@ class SettingInterface(DraggableScrollArea):
         )
         self.debugLogCard.checkedChanged.connect(set_debug_log)
 
-        self.apiGroup = SettingCardGroup(self.tr('开放接口'), self.scrollWidget)
+        self.apiGroup = SettingCardGroup(self.tr('MCP 服务'), self.scrollWidget)
         self.apiEnableCard = SwitchSettingCard(
             FIF.LINK,
-            self.tr('启用开放接口'),
-            self.tr('默认关闭；开启后本机 127.0.0.1 可经 /v1 访问，token 见下方'),
+            self.tr('启用 MCP 服务'),
+            self.tr('默认仅限本机，免令牌。客户端可修改模拟器启动命令和连接参数'),
             configItem=cfgGUI.apiEnable,
+            parent=self.apiGroup
+        )
+        self.apiLanCard = SwitchSettingCard(
+            FIF.CONNECT,
+            self.tr('允许局域网访问'),
+            self.tr('开启后所有客户端均须提供令牌。HTTP 明文传输，仅在可信网络开启'),
+            configItem=cfgGUI.apiLan,
             parent=self.apiGroup
         )
         self.apiPortCard = EditableComboSettingCard(
             cfgGUI.apiPort,
             FIF.CONNECT,
-            self.tr('端口'),
-            self.tr('服务监听端口，修改后需重启应用生效'),
+            self.tr('服务地址与端口'),
+            self.tr('修改端口后重启 MCP 服务生效'),
             presets=(18765, 28765, 8765, 9000),
             lo=1, hi=65535,
             parent=self.apiGroup
         )
+        self.apiCopyButton = PushButton(self.tr('复制地址'), self.apiPortCard)
+        layout = self.apiPortCard.hBoxLayout
+        layout.insertSpacing(layout.count() - 1, 8)
+        layout.insertWidget(layout.count() - 1, self.apiCopyButton, 0, Qt.AlignRight)
         self.apiIdleResumeCard = EditableComboSettingCard(
             cfgGUI.apiIdleResumeMin,
             FIF.PAUSE,
             self.tr('介入后空闲自动恢复（分钟）'),
-            self.tr('task/pause 介入暂停任务后，该时长内无 API 请求则自动恢复运行（0 = 关闭）'),
+            self.tr('task_pause 介入暂停任务后，该时长内无 API 请求则自动恢复运行（0 = 关闭）'),
             presets=(5, 10, 30),
             lo=0, hi=120,
             parent=self.apiGroup
         )
         self.apiTokenCard = ApiTokenSettingCard(
             FIF.CERTIFICATE,
-            self.tr('访问令牌'),
+            self.tr('局域网访问令牌'),
             parent=self.apiGroup
         )
 
@@ -276,6 +301,7 @@ class SettingInterface(DraggableScrollArea):
         self.updateSoftwareGroup.addSettingCard(self.debugLogCard)
 
         self.apiGroup.addSettingCard(self.apiEnableCard)
+        self.apiGroup.addSettingCard(self.apiLanCard)
         self.apiGroup.addSettingCard(self.apiPortCard)
         self.apiGroup.addSettingCard(self.apiIdleResumeCard)
         self.apiGroup.addSettingCard(self.apiTokenCard)
@@ -288,8 +314,8 @@ class SettingInterface(DraggableScrollArea):
         self.expandLayout.setContentsMargins(36, 10, 36, 0)
         self.expandLayout.addWidget(self.usersetting)
         self.expandLayout.addWidget(self.personalGroup)
-        self.expandLayout.addWidget(self.updateSoftwareGroup)
         self.expandLayout.addWidget(self.apiGroup)
+        self.expandLayout.addWidget(self.updateSoftwareGroup)
         self.expandLayout.addWidget(self.aboutGroup)
 
     def __showRestartTooltip(self):
@@ -444,38 +470,75 @@ class SettingInterface(DraggableScrollArea):
         self.server.setContent(cfg.packageName.value)
         _reset_current_config_device()
         
-    def __onApiEnableChanged(self, checked: bool):
-        """开放接口开关：开→即时 start_server（失败 toast 警告，不阻塞不回滚）；
-        关→stop_server（幂等）。apiEnable 已由卡片先行写入 cfgGUI。"""
+    def _refreshApiAddress(self):
+        from api.server import api_port
+        port = api_port()
+        hosts = list(_lan_addresses()) if cfgGUI.apiLan.value else [('', '127.0.0.1')]
+        urls = [(name, f'http://{host}:{port}/mcp') for name, host in hosts]
+        if len(urls) == 1:
+            content = urls[0][1]
+        elif urls:
+            content = self.tr('点击复制地址选择网卡')
+        else:
+            content = self.tr('未检测到局域网 IPv4 地址')
+        if port != cfgGUI.apiPort.value:
+            content += self.tr('（新端口重启服务后生效）')
+        self.apiPortCard.setContent(content)
+        return urls
+
+    def _copyApiAddress(self):
+        def copy(url):
+            QApplication.clipboard().setText(url)
+            InfoBar.success(self.tr('已复制地址'), url, duration=2000, parent=self)
+
+        urls = self._refreshApiAddress()
+        if len(urls) == 1:
+            copy(urls[0][1])
+        elif urls:
+            button = self.apiCopyButton
+            menu = RoundMenu(parent=button)
+            menu.closedSignal.connect(menu.deleteLater)
+            for name, url in urls:
+                menu.addAction(Action(FIF.LINK, f'{name}  {url}', menu, triggered=lambda _, u=url: copy(u)))
+            menu.exec(button.mapToGlobal(button.rect().bottomLeft()))
+
+    def __onApiLanChanged(self, lan: bool):
+        self.apiTokenCard.setEnabled(lan)
+        if self.apiEnableCard.isChecked():
+            self.__onApiEnableChanged(True, restart=True)
+        else:
+            self._refreshApiAddress()
+
+    def __onApiEnableChanged(self, checked: bool, restart=False):
         try:
-            if checked:
-                from api.server import start_server
-                start_server()
-            else:
-                from api.server import stop_server
+            from api.server import start_server, stop_server
+            if restart or not checked:
                 stop_server()
+            if checked:
+                start_server()
         except Exception as e:
-            logger.warning(f'/v1 服务切换失败: {e!r}')
+            logger.warning(f'MCP 服务切换失败: {e!r}')
             InfoBar.warning(
-                self.tr('开放接口'),
+                self.tr('MCP 服务'),
                 self.tr('服务启动失败（端口被占用？），可关闭开关后重试: {0}').format(repr(e)[:120]),
                 duration=5000,
                 parent=self
             )
             return
+        self._refreshApiAddress()
         if checked:
             # 首次开启已在启动前生成 token（auth.ensure_api_config），刷新掩码显示
             self.apiTokenCard.refresh()
             InfoBar.success(
                 self.tr('已开启'),
-                self.tr('本机 127.0.0.1:{0} 经 /v1 访问，token 见下方').format(cfgGUI.apiPort.value),
+                self.apiPortCard.contentLabel.text(),
                 duration=3000,
                 parent=self
             )
         else:
             InfoBar.success(
                 self.tr('已关闭'),
-                self.tr('开放接口已停止'),
+                self.tr('MCP 服务已停止'),
                 duration=2000,
                 parent=self
             )
@@ -527,6 +590,11 @@ class SettingInterface(DraggableScrollArea):
         self.themeColorCard.colorChanged.connect(lambda c: setThemeColor(c))
         self.micaCard.checkedChanged.connect(signal.micaEnableChanged)
         self.inferenceEngine.comboBox.currentIndexChanged.connect(self.__onInferenceEngineChanged)
+        self.apiTokenCard.setEnabled(cfgGUI.apiLan.value)
+        self._refreshApiAddress()
+        self.apiCopyButton.clicked.connect(self._copyApiAddress)
+        self.apiPortCard.valueChanged.connect(self._refreshApiAddress)
+        self.apiLanCard.checkedChanged.connect(self.__onApiLanChanged)
         self.apiEnableCard.checkedChanged.connect(self.__onApiEnableChanged)
 
         self.feedbackCard.clicked.connect(
@@ -541,4 +609,4 @@ class SettingInterface(DraggableScrollArea):
         self.simulator.setContent(cfg.vmProcessName.value)
         self.connectionTimeout.setValue(cfg.connectionTimeout.value)
 
-        
+

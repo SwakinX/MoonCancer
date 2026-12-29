@@ -13,7 +13,7 @@
   fuse.max 同步；无覆盖时 reload 行为不变；
 - R2：replay_config_override 对 build_config 新建实例生效（崩溃恢复同参）与
   runtime._launch_fgo_loop 接线（replay 先于 useUpAP=False 兜底）；
-- 顶层 count 优先于 override battle_count；count 缺省时覆盖后的 battleCount 生效
+- 覆盖后的 battleCount 生效
   （service.py 239 行回退表达式，经真实任务固化）；
 - task.started 事件载荷带 config_override（一次性消费，未传 null）；
 - 恢复无泄漏：带覆盖任务结束后，再跑不带覆盖的任务读到原值。
@@ -60,16 +60,6 @@ def _import_heavy(module_name):
 
 # ==================== 假对象 ====================
 
-def _capture_submit(captured, ok=True):
-    """_submit_task 替身：记录全部实参（config_override 为换名后的属性 dict）"""
-    def submit(cfg, task, auto_start, count=None, quest_pos=None, config_override=None):
-        captured.append({'cfg': cfg, 'task': task, 'auto_start': auto_start,
-                         'count': count, 'quest_pos': quest_pos,
-                         'config_override': config_override})
-        return ok
-    return submit
-
-
 def _stub_ctx_module(get_context=None):
     """scripts.task.context 桩：get_context 可注入（真实模块有 common.logger
     导入副作用，轻量测试不得触发）"""
@@ -106,11 +96,20 @@ class TestStartOverrideValidation(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
         self.captured = []
-        p = patch.object(confirm, '_submit_task', _capture_submit(self.captured))
+        def submit(req):
+            self.captured.append(vars(req))
+            self.bus.on_task_submitted(req.config_name)
+            return True
+
+        p = patch.dict(sys.modules, {
+            'scripts.notify': types.SimpleNamespace(ui_call=lambda fn, timeout: fn()),
+            'scripts.task.service': types.SimpleNamespace(TaskRequest=types.SimpleNamespace,
+                                                         task_service=types.SimpleNamespace(submit=submit)),
+        })
         p.start()
         self.addCleanup(p.stop)
         # 默认 ctx：持久配置为铜苹果（APPLEKIND=3）
-        ctx = types.SimpleNamespace(name='默认',
+        ctx = types.SimpleNamespace(name='默认', run=True,
                                     cfg=types.SimpleNamespace(APPLEKIND=3),
                                     is_running=False)
         p = patch.object(ctxbind, 'resolve_ctx', lambda cfg=None: ctx)
@@ -118,9 +117,7 @@ class TestStartOverrideValidation(unittest.TestCase):
         self.addCleanup(p.stop)
 
     def _start(self, override=None, task='battle'):
-        # wait=False：本类只验覆盖机制/受理语义，不等终态
-        return confirm.task_start(cfg='默认', task=task, config_override=override,
-                                  wait=False)
+        return confirm.task_start(cfg='默认', task=task, config_override=override)
 
     def test_unknown_field_400_with_field_table(self):
         with self.assertRaises(ApiError) as cm:
@@ -160,26 +157,26 @@ class TestStartOverrideValidation(unittest.TestCase):
         # skip_plot=false 全任务合法（想看剧情是显式意图；缺省仍由 submit
         # 预置跳剧情，覆盖在任务线程内后应用者胜）
         out = self._start({'skip_plot': False}, task='main')
-        self.assertEqual(out, {'accepted': True})
+        self.assertTrue(out[1])
         self.assertEqual(self.captured[0]['config_override'], {'skip_plot': False})
 
     def test_main_skip_plot_true_accepted(self):
         # 显式 True 同样合法（与缺省预置同值，无行为差异）
         out = self._start({'skip_plot': True}, task='main')
-        self.assertEqual(out, {'accepted': True})
+        self.assertTrue(out[1])
         self.assertEqual(self.captured[0]['config_override'], {'skip_plot': True})
 
     def test_non_main_skip_plot_false_accepted(self):
         # 特判仅限 main：battle 任务覆盖 skip_plot=False 合法
         out = self._start({'skip_plot': False})
-        self.assertEqual(out, {'accepted': True})
+        self.assertTrue(out[1])
         self.assertEqual(self.captured[0]['config_override'], {'skip_plot': False})
 
     def test_empty_override_noop(self):
         # {} 与 None 等价：视为未传（不换名、不登记事件载荷、不触发门）
         for ov in ({}, None):
             out = self._start(ov)
-            self.assertEqual(out, {'accepted': True})
+            self.assertTrue(out[1])
             self.assertEqual(self.captured[-1]['config_override'], None)
             self.assertIsNone(self.bus.pop_pending_override('默认'))
 
@@ -190,12 +187,10 @@ class TestStartOverrideValidation(unittest.TestCase):
                          {'battleCount': 5, 'eatApple': '金苹果', 'useUpAP': True})
 
     def test_task_start_registers_one_shot_event_payload(self):
-        # 原始蛇形 dict 登记为 task.started 一次性载荷（假提交不消费，测试取出）
         self._start({'battle_count': 5, 'fuse_frames': 88})
-        self.assertEqual(self.bus.pop_pending_override('默认'),
+        self.assertEqual(self.bus.query(0)[0][-1]['data']['config_override'],
                          {'battle_count': 5, 'fuse_frames': 88})
-        self._start({'battle_count': 5})                     # 第二次：登记新载荷
-        self.assertEqual(self.bus.pop_pending_override('默认'), {'battle_count': 5})
+        self.assertIsNone(self.bus.pop_pending_override('默认'))
 
 
 # ==================== task.started 事件载荷 ====================
@@ -276,7 +271,7 @@ class TestOverrideLifecycle(unittest.TestCase):
         return {a: getattr(cfg, a).value
                 for a in ('battleCount', 'fuseFrames', 'useUpAP', 'skip_plot', 'eatApple')}
 
-    def _run(self, override=None, count=None, probe=None):
+    def _run(self, override=None, probe=None):
         """跑一个 func 任务（silent，不触 toast）并返回 finished 记录"""
         if probe is None:
             def probe():
@@ -285,9 +280,25 @@ class TestOverrideLifecycle(unittest.TestCase):
         self.svc.finished.connect(lambda c, m, code: done.append((c, m, code)))
         req = self.svc_mod.TaskRequest(func=probe, display_name='ovr',
                                        config_name=self.name, silent=True,
-                                       count=count, config_override=override)
+                                       config_override=override)
         self.svc._run_task(req, self.ctx)
         return done
+
+    def test_connection_override_and_saved_settings(self):
+        settings = {'launch_cmdline': 'Emulator.exe', 'instance_id': 2, 'device': '127.0.0.1:5555'}
+        attrs = {plans.ATTR_BY_SNAKE[k]: v for k, v in settings.items()}
+        before = plans.plan_detail(self.ctx.cfg, self.name)
+        with patch.object(self.ctx, 'release_device') as release:
+            self.ctx.apply_config_override(attrs)
+            self.assertEqual(self.ctx.cfg.instanceID.value, 2)
+            self.ctx.restore_config_override()
+            self.assertEqual(release.call_count, 2)
+            self.assertEqual(plans.plan_detail(self.ctx.cfg, self.name), before)
+            self.ctx.ce_pid = 42
+            plans._tool_plan_update(self.ctx, settings)
+            self.assertEqual(release.call_count, 3)
+        saved = self.config_mod.build_config(self.name)
+        self.assertEqual({k: getattr(saved, k).value for k in attrs}, attrs)
 
     def test_apply_in_task_restore_after_disk_untouched(self):
         # 任务内读到覆盖值（含全局 cfg 代理与 fuse.max 同步）；结束后恢复原值；
@@ -405,29 +416,6 @@ class TestOverrideLifecycle(unittest.TestCase):
         self.assertIn('replay_config_override', src)
         self.assertLess(src.index('replay_config_override'), src.index('useUpAP, False'))
 
-    def test_count_priority_over_override(self):
-        # 顶层 count > override battle_count > 配置持久值（service.py 回退表达式
-        # 经真实任务固化：override 生效期间缺省 count 读到覆盖后的配置值）
-        seen = {}
-
-        def make_probe(key):
-            def probe():
-                # 与 service._run_task 同款回退表达式（读 request.count）
-                count = holder['req'].count
-                seen[key] = count if count is not None else self.ctx.cfg.battleCount.value
-                return ('done', 1)
-            return probe
-
-        for key, count in (('default', None), ('explicit', 3)):
-            holder = {}
-            req = self.svc_mod.TaskRequest(func=make_probe(key), display_name='ovr',
-                                           config_name=self.name, silent=True,
-                                           count=count, config_override={'battleCount': 7})
-            holder['req'] = req
-            self.svc._run_task(req, self.ctx)
-        self.assertEqual(seen['default'], 7)                  # 缺省回退→覆盖值
-        self.assertEqual(seen['explicit'], 3)                 # 顶层显式优先
-
     def test_no_leak_to_next_task(self):
         # 恢复无泄漏：带覆盖任务结束后，再跑不带覆盖的任务读到原值
         seen = []
@@ -506,6 +494,7 @@ class TestSubmitSkipPlotPreset(unittest.TestCase):
             def start(self):
                 self._fn()
 
+        self.enterContext(patch.dict(self.ctx_mod._contexts, {self.name: self.ctx}))
         self.ctx.spawn = lambda fn, name=None: _InlineThread(fn)
         self.ctx.set_thread = lambda th: None
 

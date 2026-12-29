@@ -24,7 +24,7 @@
 - **任务调度**：任务完成后可计划关机/休眠，多开时延迟到最后一个任务结束，支持按 AP 自动等待的挂机循环
 - **守护机制**：断线重连、游戏崩溃自动重启、维护检测、连续失败熔断（自动保存现场截图）
 - **剧情语音**：剧本对齐与 TTS 朗读，支持随机角色分配
-- **本地接口**：提供 `/v1` 本地 API，便于插件与外部 Agent 调用
+- **MCP 服务** 支持本机免鉴权和局域网令牌鉴权，AI 可配置模拟器、执行任务并等待终态。见 [接入指南](docs/api-usage-guide.md)。
 - **其他**：多配置方案、底部日志坞、每日免费抽卡、开机自启、系统托盘、中/繁/英/日多语言、自动检查更新
 
 ## 支持环境
@@ -63,7 +63,7 @@ uv run MoonCancer/main.py
 | `--config`    | 指定配置方案                        |
 | `--minimized` | 最小化到托盘                        |
 | `--auto-run`  | 开机自启场景标识                    |
-| `--port`      | 覆盖本地 API 端口（默认 `18765`） |
+| `--port`      | 覆盖 MCP 端口（默认 `18765`） |
 
 ## 构建
 
@@ -82,7 +82,7 @@ MoonCancer/
 ├── MoonCancer/
 │   ├── main.py              # 程序入口
 │   ├── app.py               # 应用装配与托盘
-│   ├── api/                 # 本地 /v1 接口
+│   ├── api/                 # MCP 服务
 │   ├── common/              # 配置、日志、信号、常量
 │   ├── scripts/             # 战斗、设备、识别、任务、语音
 │   ├── view/                # PySide6 + qfluentwidgets 界面
@@ -111,7 +111,7 @@ MoonCancer/
 
 ## 生态与集成
 
-- [dsh-mooncancer](https://github.com/SwakinX/dsh-mooncancer)：DeepSeek Harness 的 MoonCancer 插件，把本地 `/v1` 接口映射为 Agent 工具并注入监督策略，让 AI 监督任务、按终态介入（观察 / 操作 / 战斗辅组）。
+- [mooncancer-skill](https://github.com/SwakinX/mooncancer-skill) 提供 MCP 任务监督、模拟器配置和故障恢复技能。
 
 ## 文档
 

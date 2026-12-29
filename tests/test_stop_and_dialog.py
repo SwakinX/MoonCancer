@@ -143,37 +143,25 @@ class TestCeAmbiguousSurfaces(unittest.TestCase):
         self.assertEqual(cm.exception.detail, {'cfg': '默认'})
 
     def test_wait_terminal_carries_candidates_only_for_kind(self):
-        waiter = confirm._FinalStateWaiter('默认')
-        waiter.ev.set()
-        waiter.outcome = ('多个空闲模拟器进程', 2)
-        base = {'accepted': True, 'waited': True, 'code': 2, 'status': 'terminated',
-                'duration_s': 0.0, 'battle_state': None, 'shots': []}
         for kind, expect in (('CE_AMBIGUOUS', True), ('STALL', False), (None, False)):
-            last = {'kind': kind, 'reason': 'r'} if kind is not None else {'kind': None, 'reason': 'x'}
-            helper = Mock(side_effect=lambda n: [dict(c) for c in CANDS])
-            with patch.object(confirm, '_read_last_stop', lambda n: last), \
-                    patch.object(confirm, '_battle_state_safe', lambda n: None), \
-                    patch.object(confirm, '_collect_shots', lambda ts: []), \
-                    patch.object(confirm, '_attach_ambiguous_candidates', helper):
-                out = waiter.wait(time.time())
-            self.assertEqual('candidates' in out, expect, kind)
+            run = Mock(terminal=None, stop={'kind': kind}, candidates=CANDS, code=2, started=1, finished=2)
+            run.result_lock = threading.Lock()
+            with patch.object(confirm, '_battle_state_safe', return_value=None):
+                out = confirm._terminal_payload(types.SimpleNamespace(run=run, name='默认'), run)
+            self.assertEqual('candidates' in out, expect)
             if expect:
                 self.assertEqual(out['candidates'], CANDS)
-                helper.assert_called_once_with('默认')
-            else:
-                helper.assert_not_called()
-            self.assertEqual({k: out[k] for k in base}, base)
 
     def test_attach_ambiguous_candidates_reader(self):
         rec = {'candidates': CANDS, 'reason': 'r'}
         with _stub_ctx_module(lambda n: self._ctx(rec)):
-            self.assertEqual(confirm._attach_ambiguous_candidates('默认'), CANDS)
+            self.assertEqual(events._attach_ambiguous_candidates('默认'), CANDS)
         with _stub_ctx_module(lambda n: self._ctx(None)):
-            self.assertEqual(confirm._attach_ambiguous_candidates('默认'), [])
+            self.assertEqual(events._attach_ambiguous_candidates('默认'), [])
         with _stub_ctx_module(lambda n: None):
-            self.assertEqual(confirm._attach_ambiguous_candidates('默认'), [])
+            self.assertEqual(events._attach_ambiguous_candidates('默认'), [])
         with _stub_ctx_module(lambda n: (_ for _ in ()).throw(RuntimeError('boom'))):
-            self.assertEqual(confirm._attach_ambiguous_candidates('默认'), [])
+            self.assertEqual(events._attach_ambiguous_candidates('默认'), [])
 
     def test_finished_event_carries_candidates(self):
         for kind, expect in (('CE_AMBIGUOUS', True), ('QUEST_STUCK', False)):

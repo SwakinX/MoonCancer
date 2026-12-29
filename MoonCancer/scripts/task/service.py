@@ -9,8 +9,11 @@ UI 只 submit 一个 TaskRequest；确认对话框等 UI 交互经 register_ui �
 的任务线程执行 _run_task（设备初始化 → 守护线程 → TaskManager.execute /
 func 直调），战斗全程内联于该线程；guardian/skip_monitor 为并行辅助线程。
 """
+import threading
+import uuid
 import time
-from dataclasses import dataclass
+from concurrent.futures import Future
+from dataclasses import dataclass, field
 from typing import Callable, Optional
 
 from PySide6.QtCore import QCoreApplication, QObject, Signal
@@ -40,7 +43,6 @@ class TaskRequest:
         不弹模态确认，资源消耗等策略判断由调用方/插件侧负责；main/free/first
         每次提交经 config_override 预置 skip_plot=true（随任务收尾恢复，不残留）；
         UI main 弹窗"否"仅本回合 False，API 显式覆盖后应用者胜）
-    count: API 覆盖战斗次数（契约 §3.16；None=取该配置 battleCount）
     quest_pos: API 覆盖初始关卡位（None=0）
     config_override: 临时配置覆盖 {ConfigItem 属性名: 值}（api 层从蛇形名换好；
         None=不覆盖）。仅本轮任务生效：_run_task 换新令牌后应用（内存覆盖
@@ -60,7 +62,6 @@ class TaskRequest:
     auto_start: bool = True
     show_bar: bool = True
     skip_confirm: bool = False      # API 路径不弹业务确认框（契约 §3.16）
-    count: Optional[int] = None     # API 覆盖战斗次数（None=配置 battleCount）
     quest_pos: Optional[int] = None # API 覆盖初始关卡位（None=0）
     config_override: Optional[dict] = None  # 临时配置覆盖（{ConfigItem 属性名: 值}，None=不覆盖）
     source: str = 'ui'              # 任务发起方（'api' | 'ui'）：scripts 层区分无人在场的流程
@@ -68,6 +69,22 @@ class TaskRequest:
     def __post_init__(self):
         if self.task is None and self.func is None:
             raise ValueError('TaskRequest 需要 task 或 func 之一')
+
+
+@dataclass
+class TaskRun:
+    thread: threading.Thread
+    task: str | None
+    run_id: str = field(default_factory=lambda: uuid.uuid4().hex)
+    started: float = field(default_factory=time.time)
+    done: Future = field(default_factory=Future)
+    force_stop: bool = False
+    finished: float = 0
+    code: int = 3
+    stop: dict = field(default_factory=dict)
+    candidates: list = field(default_factory=list)
+    terminal: dict | None = None
+    result_lock: threading.Lock = field(default_factory=threading.Lock)
 
 
 class TaskService(QObject):
@@ -78,6 +95,7 @@ class TaskService(QObject):
 
     def __init__(self):
         super().__init__()
+        self._lifecycle = threading.Lock()
         self._ui_confirm: Optional[Callable[[str, str], bool]] = None
         self._ui_warn: Optional[Callable[[str], None]] = None
         self._parent_resolver: Optional[Callable[[], object]] = None
@@ -148,13 +166,35 @@ class TaskService(QObject):
         if preset:
             request.config_override = {**preset, **(request.config_override or {})}
 
-        self.submitted.emit(config, display, request.parent, request.show_bar)
+        if not self._lifecycle.acquire(blocking=False):
+            return False
+        try:
+            if ctx.is_running:
+                return False
 
-        th = ctx.spawn(lambda: self._run_task(request, ctx),
-                       name=f'{config}:{request.task or display}')
-        ctx.set_thread(th)
-        th.start()
-        return True
+            def execute():
+                try:
+                    self._run_task(request, ctx)
+                finally:
+                    run.done.set_result(None)
+
+            th = ctx.spawn(execute, name=f'{config}:{request.task or display}')
+            ctx.run = run = TaskRun(th, request.task)
+            if request.source != 'api':
+                ctx.last_api_task = None
+            ctx.set_thread(th)
+            self.submitted.emit(config, display, request.parent, request.show_bar)
+            try:
+                th.start()
+            except RuntimeError:
+                run.stop = {'reason': '任务线程启动失败'}
+                run.finished = time.time()
+                run.done.set_result(None)
+                self.finished.emit(config, run.stop['reason'], 3)
+                raise
+            return True
+        finally:
+            self._lifecycle.release()
 
     def stop(self, config_name: str, reason: str = 'End voluntarily', kind=None) -> None:
         """停止指定配置的任务（任务条结束按钮/强制结束调用）。
@@ -166,40 +206,11 @@ class TaskService(QObject):
         if ctx is not None:
             ctx.stop(reason, StopKind.GENERIC if kind is None else kind)
 
-    def force_stop_all(self) -> list:
-        """强制结束所有任务并重置运行时状态（标题栏"强制结束"）。
-
-        阻塞调用，调用方应放后台线程。对每个运行中的配置广播 FORCE_STOP、
-        等待线程退出、销毁设备连接，并逐配置发 finished(code=2)——taskbar/
-        摘要等订阅方照常收尾。收尾前写 ctx.last_stop（FORCE_STOP 终态记录，
-        先写后 emit——与 _run_task finally 的时序语义一致：wait 终态/事件
-        富化方在 finished 置位后立即读取该属性，不写会读到上一轮残留）。
-        返回处理过的上下文列表。"""
-        from common.signal import signal
-        from scripts.task.cancellation import StopKind
-        from scripts.task.context import all_contexts, force_stop_all as _stop_and_reset
-        running = [c for c in all_contexts() if c.is_running]
-        for c in running:
-            c.schedule.stop('Force stop', kind=StopKind.FORCE_STOP)
-            signal.set_status_for.emit(c.name, QCoreApplication.translate('TaskService', '正在强制结束…'))
-        contexts = _stop_and_reset()
-        for c in running:
-            msg = QCoreApplication.translate('TaskService', '强制结束')
-            # 终态记录先写后 emit（kind 为 StopKind 名——ctx.last_stop 消费口径
-            # 与 _run_task 收尾一致；reason 与 finished 消息同源）
-            c.last_stop = {'kind': StopKind.FORCE_STOP.name, 'reason': msg}
-            self.finished.emit(c.name, msg, 2)
-        return contexts
-
-    def reset_runtime_state(self) -> None:
-        """仅重置运行时状态（无运行任务时的标题栏重置路径）。阻塞调用。"""
-        from scripts.task.context import all_contexts, reset_runtime_state
-        for c in all_contexts():
-            try:
-                c.reset_device(wait=False, timeout=0)
-            except Exception:
-                pass
-        reset_runtime_state()
+    def force_stop_all(self) -> dict:
+        """与提交互斥。只有任务线程负责发射 finished，超时不能伪造终态。"""
+        from scripts.task.context import force_stop_all
+        with self._lifecycle:
+            return force_stop_all()
 
     # ---- 内部 ----
 
@@ -236,6 +247,8 @@ class TaskService(QObject):
             _drain_aux_threads(ctx)   # 取消旧令牌并排空上一轮辅助线程
             ctx.token = ctx.schedule.new_token()   # 开启新一轮停止令牌（init/func 都需要新鲜令牌）
             round_token = ctx.token
+            if getattr(getattr(ctx, 'run', None), 'force_stop', False):
+                raise ScriptStop('Force stop', StopKind.FORCE_STOP)
             ctx.task_source = request.source       # 发起方（'api'：流程中不得依赖人工交互）
             ctx.last_attach_ambiguous = None       # 本轮进程歧义记录（触发时写入，终态读取）
             # 临时配置覆盖：换新令牌后、init/func 之前应用——内存生效不落盘，
@@ -263,8 +276,8 @@ class TaskService(QObject):
                         s = ctx.spawn(skip_monitor, name=f'{ctx.name}:skip_monitor')
                         ctx.skip_thread = s
                         s.start()
-                    # API 覆盖参数（契约 §3.16 count/quest_pos）：None 回退配置值
-                    count = request.count if request.count is not None else ctx.cfg.battleCount.value
+                    # 临时覆盖已应用到本轮配置
+                    count = ctx.cfg.battleCount.value
                     success, smsg = task_manager.start_task(
                         task_type, count=count, questPos=request.quest_pos or 0)
                     code = 1 if success is True else (2 if success is None else 3)
@@ -340,6 +353,12 @@ class TaskService(QObject):
                     ctx.restore_config_override()
                 except Exception as e:
                     logger.exception(f'临时配置覆盖恢复失败（继续收尾）: {e!r}')
+            run = getattr(ctx, 'run', None)
+            if run is not None:
+                run.code = code
+                run.stop = ctx.last_stop.copy()
+                run.finished = time.time()
+                run.candidates = (getattr(ctx, 'last_attach_ambiguous', None) or {}).get('candidates', [])
             self.finished.emit(config, str(msg[0]), code)
     def _toast(self, config_name: str, display: str, msg) -> None:
         """脚本任务完成/终止/失败的托盘通知（cheat/alter 走各自的 end_signal）"""

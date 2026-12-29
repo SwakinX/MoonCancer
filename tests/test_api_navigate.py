@@ -116,13 +116,12 @@ class TestNavigateTools(unittest.TestCase):
         self.assertEqual(cm.exception.code, INTERNAL)
         self.assertEqual(cm.exception.detail['tool'], 'navigate_ordeal_call')
 
-    def test_routes_have_state_gate_and_audit(self):
+    def test_navigation_state_gate(self):
         from api import server
-        for path in ('/navigate/home', '/navigate/ordeal_call', '/navigate/grand_duel'):
-            route = next(r for r in server._ROUTES
-                         if r[0] == 'POST' and r[1].fullmatch(path))
-            self.assertTrue(route[2], path)
-        self.assertIn('/navigate/', server._AUDIT_PREFIXES)
+        for name in ('navigate_home', 'navigate_ordeal_call', 'navigate_grand_duel'):
+            with patch.object(server, '_check_state_gate') as gate, patch.object(server.registry, 'invoke'):
+                server._dispatch(name, {'cfg': 'A'})
+                gate.assert_called_once_with('A')
 
 
 if __name__ == '__main__':

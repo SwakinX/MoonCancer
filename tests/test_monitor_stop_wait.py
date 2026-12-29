@@ -11,10 +11,7 @@
   attack_key_loop 计数上限 20 → ScriptStop(STALL)；StopKind.STALL screenshot=True；
 - ③ task/start 同步等待：ctx.last_stop 终态记录（service._run_task 正常完成/
   ScriptStop 两路）；events.task.finished kind 富化（假 ctx.last_stop，缺失/形状
-  不符 → null）；confirm.task_start wait（假 task_service.finished + ev 置位
-  线程 → 终态含 kind/status/shots/battle_state；超时 → waited:false 运行快照；
-  提交失败解绑；参数校验）；server _h_task_start 透传 wait/wait_timeout 与
-  202/200 判定。
+  不符 → null）。另测等待本轮线程退出、取消重挂、终态缓存与强制重置。
 
 重依赖模块（common.logger 的 ../logs 导入副作用、scripts.battle.core 导入链
 ≈3.5s）统一经 _import_heavy 以临时 cwd 导入（进程内缓存一次），零仓库污染。
@@ -27,14 +24,13 @@ import pathlib
 import sys
 import tempfile
 import threading
-import time
 import types
 import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'MoonCancer'))
 
-from api import confirm, ctxbind, events, registry, server  # noqa: E402
+from api import confirm, ctxbind, events  # noqa: E402
 from api.errors import VALIDATION, ApiError  # noqa: E402
 from scripts.task.cancellation import ScriptStop, StopKind  # noqa: E402  纯标准库模块，直接导入
 
@@ -501,47 +497,26 @@ class TestLastStopRecording(unittest.TestCase):
         self.assertEqual(ctx.last_stop, {'kind': 'FUSED', 'reason': 'Fused'})
 
 
-class TestForceStopLastStop(unittest.TestCase):
-    """force_stop_all 收尾写 ctx.last_stop（FORCE_STOP 终态记录，先写后 emit）。
+class TestForceStop(unittest.TestCase):
+    def test_partial_reset(self):
+        from unittest.mock import Mock
+        context = _import_heavy('scripts.task.context')
+        stuck, done, failed = Mock(), Mock(), Mock()
+        stuck.name, done.name, failed.name = 'A', 'B', 'C'
+        stuck.is_running = True
+        done.is_running = failed.is_running = False
+        failed.reset_device.return_value = False
+        with patch.object(context, 'all_contexts', return_value=[stuck, done, failed]), \
+                patch.object(context, 'reset_runtime_state') as reset:
+            result = context.force_stop_all(timeout=0)
+            reset.assert_not_called()
+        self.assertFalse(result['success'])
+        self.assertEqual(result['still_running'], ['A'])
+        self.assertEqual(result['reset_failed'], ['C'])
+        self.assertEqual(result['reset'], ['B'])
+        stuck.reset_device.assert_not_called()
+        stuck.schedule.stop.assert_called_once_with('Force stop', kind=StopKind.FORCE_STOP)
 
-    不写则 wait 终态/事件富化方读到上一轮残留（service.py 已知债务，本处
-    补齐 FORCE_STOP 口径）；emit 槽内断言 last_stop 已写入——先写后 emit
-    与 _run_task finally 的时序语义一致。"""
-
-    def test_force_stop_records_last_stop_before_emit(self):
-        svc_mod = _import_heavy('scripts.task.service')
-        svc = svc_mod.TaskService()
-        running_ctx = types.SimpleNamespace(
-            name='测试', is_running=True,
-            schedule=types.SimpleNamespace(stop=lambda *a, **k: None),
-            last_stop='sentinel-old')
-        idle_ctx = types.SimpleNamespace(name='闲置', is_running=False,
-                                         last_stop='untouched-sentinel')
-        order = []            # finished 槽内先断言 last_stop 已写（时序），再记调用
-
-        def _slot(cfg, msg, code):
-            self.assertEqual(running_ctx.last_stop,
-                             {'kind': 'FORCE_STOP', 'reason': '强制结束'})
-            order.append((cfg, msg, code))
-
-        svc.finished.connect(_slot)
-        ctx_stub = types.SimpleNamespace(
-            all_contexts=lambda: [running_ctx, idle_ctx],
-            force_stop_all=lambda: [running_ctx])
-        signal_stub = types.SimpleNamespace(
-            signal=types.SimpleNamespace(
-                set_status_for=types.SimpleNamespace(emit=lambda *a: None)))
-        translate_stub = types.SimpleNamespace(translate=lambda ctx_, text: text)
-        with patch.dict(sys.modules, {'scripts.task.context': ctx_stub,
-                                      'common.signal': signal_stub}), \
-                patch.object(svc_mod, 'QCoreApplication', translate_stub):
-            contexts = svc.force_stop_all()
-        self.assertEqual(contexts, [running_ctx])
-        self.assertEqual(order, [('测试', '强制结束', 2)])       # finished 照常发射
-        self.assertEqual(idle_ctx.last_stop, 'untouched-sentinel')   # 非运行上下文不动
-
-
-# ==================== ③ events.task.finished kind 富化 ====================
 
 class TestEventsKind(unittest.TestCase):
     """task.finished 映射读 get_context(cfg).last_stop；缺失/形状不符 → null"""
@@ -587,248 +562,52 @@ class TestEventsKind(unittest.TestCase):
 
 # ==================== ③ task/start 同步等待（confirm.task_start wait） ====================
 
-class TestTaskStartWait(unittest.TestCase):
-    """wait=True 同步终态 / 超时快照 / 提交失败解绑 / 参数校验 / server 透传"""
-
-    def setUp(self):
-        self.fake_svc = types.SimpleNamespace(finished=FakeSignal())
-        self.ctx = _ctx(name='默认', last_stop={'kind': 'STALL', 'reason': '编队停滞'})
-        # scripts.task.service / scripts.task.context 桩（等待器与终态读取的注入点）
-        for patcher in (_stub_service_module(self.fake_svc), _stub_ctx_module([self.ctx])):
-            patcher.start()
-            self.addCleanup(patcher.stop)
-        p = patch.object(ctxbind, 'resolve_ctx', lambda cfg=None: self.ctx)
-        p.start()
-        self.addCleanup(p.stop)
-        # registry.invoke 桩：battle_state / task_status
-        def fake_invoke(name, cfg=None, **kwargs):
-            if name == 'battle_state':
-                return {'cfg': cfg, 'in_battle': False, 'screen': {}}
-            if name == 'task_status':
-                return {'cfg': cfg, 'running': True, 'current_task': None,
-                        'last_task': 'battle', 'goal': {}}
-            raise ApiError('NOT_FOUND', f'未知工具: {name}')
-        p = patch.object(registry, 'invoke', fake_invoke)
-        p.start()
-        self.addCleanup(p.stop)
-        # logs 目录 → 临时目录（shots 扫描）
-        self.logs = tempfile.mkdtemp(prefix='mc_monitor_logs_')
-        p = patch.object(confirm, '_logs_dir', lambda: self.logs)
-        p.start()
-        self.addCleanup(p.stop)
-        self.submitted = []
-        self._submit_p = None
-
-    def _patch_submit(self, fn):
-        self._submit_p = patch.object(confirm, '_submit_task', fn)
-        self._submit_p.start()
-        self.addCleanup(self._submit_p.stop)
-
-    def _make_shot(self, stem, mtime_offset=0.0):
-        path = os.path.join(self.logs, stem + '.png')
-        with open(path, 'wb') as f:
-            f.write(b'png')
-        ts = time.time() + mtime_offset
-        os.utime(path, (ts, ts))
-
-    def test_wait_false_unchanged_202(self):
-        # wait=False：{'accepted': True}，不连 finished
-        # （缺省为同步等待——异步必须显式 wait=false）
-        self._patch_submit(lambda c, t, a, count=None, quest_pos=None, config_override=None: True)
-        out = confirm.task_start(cfg='默认', task='battle', wait=False)
-        self.assertEqual(out, {'accepted': True})
-        self.assertEqual(self.fake_svc.finished.slots, [])
-
-    def test_default_wait_sync_terminal(self):
-        # wait 缺省 true——受理后同步阻塞至终态（与显式 wait=true 同路径）
-        def fake_submit(c, t, a, count=None, quest_pos=None, config_override=None):
-            self.ctx.last_stop = {'kind': None, 'reason': 'ok'}
-            self.fake_svc.finished.emit(c, 'ok', 1)             # 模拟任务线程发射
-            return True
-
-        self._patch_submit(fake_submit)
-        out = confirm.task_start(cfg='默认', task='battle')     # 无 wait → 缺省同步
-        self.assertEqual(out['accepted'], True)
-        self.assertEqual(out['done'], True)
-        self.assertEqual((out['code'], out['status']), (1, 'completed'))
-        self.assertEqual(self.fake_svc.finished.slots, [])      # 用完即解绑
-
-    def test_wait_task_idle_never_ran(self):
-        # /v1/task/wait 空闲且从未运行：立即返回不等待，不挂 finished 槽
-        self.ctx.is_running = False
-        self.ctx.last_stop = None
-        out = confirm.wait_task(cfg='默认')
-        self.assertEqual(out, {'done': False, 'running': False})
-        self.assertEqual(self.fake_svc.finished.slots, [])
-
-    def test_wait_task_idle_after_finish_replay(self):
-        # 空闲但刚结束：补查路径——上次终态即返（finished 载荷已失：
-        # code/status 置 null，kind/reason 读 last_stop，无受理标记）
-        self.ctx.is_running = False
-        self.ctx.last_stop = {'kind': 'FUSED', 'reason': '陌生弹窗'}
-        with patch.object(confirm, '_last_started_ts', lambda n: None):
-            out = confirm.wait_task(cfg='默认')
-        self.assertEqual(out['done'], True)
-        self.assertIsNone(out['code'])
-        self.assertIsNone(out['status'])
-        self.assertEqual((out['kind'], out['reason']), ('FUSED', '陌生弹窗'))
-        self.assertNotIn('accepted', out)
-        self.assertEqual(self.fake_svc.finished.slots, [])
-
-    def test_wait_task_running_blocks_until_finish(self):
-        # 运行中挂接 → 无超时阻塞至 finished → 终态载荷；finally 解绑
-        self.ctx.is_running = True
-        out = {}
-
-        def run():
-            out['value'] = confirm.wait_task(cfg='默认')
-
-        th = threading.Thread(target=run, daemon=True)
+class TestTaskWait(unittest.IsolatedAsyncioTestCase):
+    async def test_wait_until_thread_exits_and_replay(self):
+        import asyncio
+        svc = _import_heavy('scripts.task.service')
+        release = threading.Event()
+        th = threading.Thread(target=release.wait, args=(3,))
+        run = svc.TaskRun(th, 'battle')
+        ctx = types.SimpleNamespace(name='默认', run=run)
         th.start()
-        deadline = time.time() + 3
-        while not self.fake_svc.finished.slots and time.time() < deadline:
-            time.sleep(0.02)
-        self.assertTrue(self.fake_svc.finished.slots)           # 已挂上等待
-        self.ctx.last_stop = {'kind': 'FUSED', 'reason': '陌生弹窗'}
-        for slot in list(self.fake_svc.finished.slots):
-            slot('默认', '熔断停止', 2)
-        th.join(timeout=3)
-        payload = out['value']
-        self.assertEqual(payload['done'], True)
-        self.assertEqual((payload['code'], payload['status'], payload['kind']),
-                         (2, 'terminated', 'FUSED'))
-        self.assertNotIn('accepted', payload)                   # 重挂路径无受理标记
-        self.assertEqual(self.fake_svc.finished.slots, [])      # 用完即解绑
+        try:
+            with patch.object(ctxbind, 'resolve_ctx', return_value=ctx):
+                self.assertEqual(confirm.current_run('默认', run.run_id), (ctx, run))
+                with self.assertRaises(ApiError):
+                    confirm.current_run('默认', 'previous')
+            cancelled = asyncio.create_task(confirm.wait_task(ctx, run))
+            await asyncio.sleep(0)
+            cancelled.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await cancelled
+            self.assertFalse(run.done.cancelled())
+            waiting = asyncio.create_task(confirm.wait_task(ctx, run))
+            run.code = 2
+            run.stop = {'kind': 'FUSED', 'reason': 'test'}
+            run.finished = run.started + 5
+            run.done.set_result(None)
+            await asyncio.sleep(0.05)
+            self.assertFalse(waiting.done())
+            with patch.object(confirm, '_battle_state_safe', return_value=None):
+                release.set()
+                result = await waiting
+            self.assertFalse(th.is_alive())
+            self.assertEqual(result['duration_s'], 5)
+            self.assertEqual(result['kind'], 'FUSED')
+            self.assertEqual(result['run_id'], run.run_id)
+            self.assertEqual(result, await confirm.wait_task(ctx, run))
+        finally:
+            release.set()
+            th.join()
 
-    def test_wait_returns_final_state(self):
-        # 假信号同步置位（任务"秒完成"）：终态 dict 含 kind/status/shots/battle_state
-        self._make_shot('Fuse_00_old', mtime_offset=-60)              # 旧文件：不在窗口
-        self._make_shot('SpecialDrop_2026-11-21_10.00.06.000')        # 掉落记录：不扫描
-        with open(os.path.join(self.logs, 'Fuse_99_noext'), 'wb') as f:
-            f.write(b'x')                                             # 无 .png 后缀：不扫描
+    async def test_idle(self):
+        self.assertEqual(await confirm.wait_task(None, None), {'done': False, 'running': False})
 
-        def fake_submit(c, t, a, count=None, quest_pos=None, config_override=None):
-            # 模拟任务执行期落盘（submit 之后、finished 之前）
-            self._make_shot('Fuse_00_2026-11-21_10.00.00.123')        # 熔断现场
-            self._make_shot('Stop_2026-11-21_10.00.05.456')           # 停止现场（含 STALL）
-            self.fake_svc.finished.emit(c, 'Script Stopped: 编队停滞', 2)   # 模拟任务线程发射
-            return True
-
-        self._patch_submit(fake_submit)
-        out = confirm.task_start(cfg='默认', task='battle', wait=True)
-        self.assertEqual(out['accepted'], True)
-        self.assertEqual(out['waited'], True)
-        self.assertEqual(out['code'], 2)
-        self.assertEqual(out['status'], 'terminated')
-        self.assertEqual(out['kind'], 'STALL')       # ctx.last_stop['kind']
-        self.assertEqual(out['reason'], '编队停滞')
-        self.assertGreaterEqual(out['duration_s'], 0.0)
-        self.assertEqual(out['battle_state'], {'cfg': '默认', 'in_battle': False, 'screen': {}})
-        self.assertEqual(out['shots'], ['Fuse_00_2026-11-21_10.00.00.123',
-                                        'Stop_2026-11-21_10.00.05.456'])
-        self.assertEqual(self.fake_svc.finished.slots, [])   # 用完即 disconnect
-
-    def test_wait_wakes_from_emitter_thread(self):
-        # finished 由另一线程延迟置位（模拟真实任务线程）：wait 阻塞至置位
-        self.ctx.last_stop = {'kind': None, 'reason': 'Done'}   # 正常完成终态
-        def fake_submit(c, t, a, count=None, quest_pos=None, config_override=None):
-            def worker():
-                time.sleep(0.15)
-                self.fake_svc.finished.emit(c, 'Done', 1)
-            threading.Thread(target=worker, daemon=True).start()
-            return True
-
-        self._patch_submit(fake_submit)
-        t0 = time.monotonic()
-        out = confirm.task_start(cfg='默认', task='battle', wait=True)
-        self.assertGreaterEqual(time.monotonic() - t0, 0.1)
-        self.assertEqual((out['waited'], out['code'], out['status']), (True, 1, 'completed'))
-        self.assertIsNone(out['kind'])               # 正常完成 kind=None
-        self.assertEqual(out['reason'], 'Done')
-        self.assertEqual(out['shots'], [])           # 无现场落盘
-
-    def test_wait_no_server_timeout_by_design(self):
-        # 设计口径：wait 无服务端超时——不传任何超时参数，接口签名
-        # 即"阻塞至终态"；慢任务由客户端自行断开（终态经事件流补查）
-        import inspect
-        sig = inspect.signature(confirm.task_start)
-        self.assertNotIn('wait_timeout', sig.parameters)
-        self.ctx.last_stop = {'kind': None, 'reason': 'Done'}
-        self._patch_submit(lambda c, t, a, count=None, quest_pos=None, config_override=None: True)
-        th = threading.Thread(
-            target=lambda: self.fake_svc.finished.emit('默认', 'Done', 1), daemon=True)
-        self._patch_submit(lambda c, t, a, count=None, quest_pos=None, config_override=None:
-                           (time.sleep(0.2), th.start()) and True)
-        out = confirm.task_start(cfg='默认', task='battle', wait=True)
-        self.assertEqual((out['waited'], out['code']), (True, 1))
-        self.assertEqual(self.fake_svc.finished.slots, [])   # 用完即 disconnect
-
-    def test_submit_failure_disconnects(self):
-        self._patch_submit(lambda *a, **k: False)
-        with self.assertRaises(ApiError):
-            confirm.task_start(cfg='默认', task='battle', wait=True)
-        self.assertEqual(self.fake_svc.finished.slots, [])
-
-    def test_submit_raise_disconnects(self):
-        def boom(*a, **k):
-            raise RuntimeError('ui_call 超时')
-
-        self._patch_submit(boom)
-        with self.assertRaises(RuntimeError):
-            confirm.task_start(cfg='默认', task='battle', wait=True)
-        self.assertEqual(self.fake_svc.finished.slots, [])
-
-    def test_wait_param_validation(self):
-        self._patch_submit(lambda c, t, a, count=None, quest_pos=None, config_override=None: True)
-        # wait 需严格布尔（无 wait_timeout 参数——阻塞至终态由设计保证）
-        for kwargs in ({'wait': 'yes'}, {'wait': 1}):
-            with self.assertRaises(ApiError) as cm:
-                confirm.task_start(cfg='默认', task='battle', **kwargs)
-            self.assertEqual(cm.exception.code, VALIDATION)
-        self.assertEqual(self.submitted, [])
-        self.assertEqual(self.fake_svc.finished.slots, [])
-        # wait=False 正常受理
-        out = confirm.task_start(cfg='默认', task='battle', wait=False)
-        self.assertEqual(out, {'accepted': True})
-
-
-# ==================== ③ server 透传与 202/200 判定 ====================
-
-class TestServerTaskStartWait(unittest.TestCase):
-    """_h_task_start：wait/timeout 透传；缺省同步（wait=true → 200 终态），
-    显式 wait=false → 202（异步原语义保留）"""
-
-    def _call(self, body):
-        req = server._Request(query={}, body=body, match=None, path='/v1/task/start')
-        return server._h_task_start(req)
-
-    def test_passthrough_and_status_codes(self):
-        calls = []
-
-        def fake_task_start(**kwargs):
-            calls.append(kwargs)
-            if kwargs.get('wait'):
-                return {'accepted': True, 'waited': True, 'code': 1, 'status': 'completed'}
-            return {'accepted': True}
-
-        with patch.object(confirm, 'task_start', fake_task_start):
-            status, out = self._call({'task': 'battle', 'wait': True})
-            self.assertEqual(status, 200)            # wait=true → 200（终态）
-            self.assertEqual(out['waited'], True)
-            self.assertEqual(calls[-1], {'cfg': None, 'task': 'battle', 'auto_start': True,
-                                         'count': None, 'quest_pos': None, 'config_override': None,
-                                         'wait': True})
-            status, out = self._call({'task': 'battle'})             # 缺省 → 同步等待
-            self.assertEqual(status, 200)
-            self.assertEqual(out['waited'], True)
-            self.assertIs(calls[-1]['wait'], True)
-            status, out = self._call({'task': 'battle', 'wait': False})
-            self.assertEqual((status, out), (202, {'accepted': True}))   # 显式异步 → 202
-            # body 里残留的 wait_timeout 被忽略（无此参数）
-            status, _ = self._call({'task': 'battle', 'wait': True, 'wait_timeout': 5})
-            self.assertEqual(status, 200)
-            self.assertNotIn('wait_timeout', calls[-1])
-
-
-if __name__ == '__main__':
-    unittest.main()
+    def test_shots_bounded_by_run(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(confirm, '_logs_dir', return_value=folder):
+            for name, ts in [('Stop_1', 10), ('Fuse_2', 20), ('Stop_3', 30), ('other', 20)]:
+                file = pathlib.Path(folder, name + '.png')
+                file.touch()
+                os.utime(file, (ts, ts))
+            self.assertEqual(confirm._collect_shots(15, 25), ['Fuse_2'])

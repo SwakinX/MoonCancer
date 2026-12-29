@@ -224,10 +224,11 @@ class GUIConfig(QConfig):
     # debug
     debugLog = ConfigItem("Basic", "DebugLog", bool(os.getenv('MC_DEBUG_LOG')), BoolValidator())
 
-    # AI 接入：本地开放接口 /v1。
+    # AI 接入：MCP 服务，默认仅回环，局域网开启后所有请求均需令牌。
     # token 权威存 config/api.json（apiEnable 首次开启时生成 48 位 hex 落盘，
     # apiToken 仅作内存回填展示）；apiIdleResumeMin 为 task/pause 介入暂停后的
     # 空闲自动恢复阈值（分钟，0=关闭）。
+    apiLan = ConfigItem("Api", "ApiLan", False, BoolValidator())
     apiEnable = ConfigItem("Api", "ApiEnable", False, BoolValidator())
     apiPort = RangeConfigItem("Api", "ApiPort", 18765, RangeValidator(1, 65535))
     apiToken = ConfigItem("Api", "ApiToken", "")
