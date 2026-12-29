@@ -92,6 +92,15 @@ class TestDeviceLifecycle(unittest.TestCase):
         self.assertEqual(out['stopped_task'], False)
         self.assertEqual(ctx._resets, [True])
 
+    def test_failed_disconnect_cannot_report_success_or_reconnect(self):
+        ctx = _ctx()
+        ctx.reset_device = lambda: False
+        for command in (tools._tool_device_disconnect, tools._tool_device_reconnect):
+            with self.assertRaises(ApiError) as cm:
+                command(ctx)
+            self.assertEqual(cm.exception.code, DEVICE_NOT_READY)
+        self.assertFalse(_FakeDevice.created)
+
     def test_reconnect_resets_then_rebuilds(self):
         ctx = _ctx(running=True)
         out = tools._tool_device_reconnect(ctx)

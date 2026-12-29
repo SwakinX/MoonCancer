@@ -62,12 +62,9 @@ class Android(DeviceBase):
         logger.warning(f"Device connect failure: {self.device}")
 
     def _cleanup(self):
-        try:
-            if self.client:
-                self.client.disconnect()
-        except Exception as e:
-            logger.debug(e)
-        self.client = None
+        if self.client:
+            self.client.disconnect()
+            self.client = None
 
     def isRunning(self):
         # adb server 重启 / 模拟器 adbd 未就绪时 connect 会以 protocol fault 等

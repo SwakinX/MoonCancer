@@ -190,7 +190,8 @@ def reset_runtime_state():
     设备连接池、MuMu IPC 连接池与线程池、检测缓存、全局调度器等"""
     try:
         from scripts.device.base import DeviceBase
-        DeviceBase.connections.clear()
+        with DeviceBase._pool_lock:
+            DeviceBase.connections.clear()
     except Exception:
         pass
     try:
@@ -235,7 +236,7 @@ def runtime_state_dirty() -> bool:
     """是否存在已初始化的运行时状态（设备连接、IPC 池等），用于判断"仅重置"是否有意义"""
     try:
         for ctx in all_contexts():
-            if ctx.device is not None:
+            if ctx.device is not None or ctx._pending_cleanup:
                 return True
     except Exception:
         pass
@@ -274,7 +275,7 @@ def force_stop_all(timeout: float = 15) -> dict:
             (failed if ok is False else reset).append(ctx.name)
         except Exception:
             failed.append(ctx.name)
-    if not pending:
+    if not pending and not failed:
         reset_runtime_state()
     return {'success': not pending and not failed, 'still_running': pending,
             'stopped': [c.name for c in running if c.name not in pending],
@@ -306,6 +307,9 @@ class TaskContext:
         from scripts.task.manager import TaskManager
         self.task_manager = TaskManager(self)
         self.device = None
+        self._connecting_backend = None
+        self._cleanup_lock = threading.Lock()
+        self._pending_cleanup = []
         self.restart_thread = None
         self.ce_pid = None  # CheatEngine 附加的模拟器进程 pid（提前登记用）
         self.ce_pid_by = None  # ce_pid 来源（'pre_registered'/'auto'/'dialog'/'attach'；status device.process.resolved_by 读端）
@@ -437,6 +441,7 @@ class TaskContext:
                 self._thread.join(timeout=timeout)
                 if self._thread.is_alive():
                     print(f'[Context] config {self.name} task thread did not exit in {timeout}s')
+                    return False
         return self.release_device()
 
     def release_if_changed(self, values):
@@ -446,35 +451,43 @@ class TaskContext:
             self.release_device()
 
     def release_device(self):
-        dev, self.device = self.device, None
-        self.restart_thread = None
-        self.ce_pid = None
-        self.ce_pid_by = None  # 占用凭据作废时来源标记一并清（下次附加重新落源）
-        self.cheat_engine = None  # 设备已销毁，缓存的附加句柄一并作废
-        if dev is None:
-            return
-        ok = True
-        # 同步移除 DeviceBase.connections 池条目（防滞留旧实例被 UI 路径复用）
-        from scripts.device.base import DeviceBase
-        for k in [k for k, v in DeviceBase.connections.items() if v is dev.I]:
-            del DeviceBase.connections[k]
-        try:
-            # 读 _ce 原始属性：释放句柄不应触发 ce property 的重新附加
-            ce = getattr(dev, '_ce', None)
+        with self._cleanup_lock:
+            dev = self.device
+            if dev is not None:
+                from scripts.device.base import DeviceBase
+                with DeviceBase._pool_lock:
+                    self.device = None
+                    shared = any(
+                        other is not self and (getattr(other, '_connecting_backend', None) is dev.I
+                                               or getattr(other.device, 'I', None) is dev.I)
+                        for other in all_contexts()
+                    )
+                    if not shared:
+                        for key, backend in list(DeviceBase.connections.items()):
+                            if backend is dev.I:
+                                del DeviceBase.connections[key]
+                        self._pending_cleanup.append(dev.I.reset)
+
+            self.restart_thread = None
+            self.ce_pid = self.ce_pid_by = None
+            # 只读已有句柄，不能触发 ce 属性的惰性附加。
+            ce = getattr(dev, '_ce', None) or self.cheat_engine
+            self.cheat_engine = None
             pm = getattr(ce, 'pm', None)
             if pm is not None:
-                # 兼容不同 pymem 版本的句柄释放方法
-                if hasattr(pm, 'close_process'):
-                    pm.close_process()
-                elif hasattr(pm, 'close'):
-                    pm.close()
-        except Exception:
-            ok = False
-        try:
-            dev.I.reset()
-        except Exception:
-            ok = False
-        return ok
+                close = getattr(pm, 'close_process', None) or getattr(pm, 'close', None)
+                if close:
+                    self._pending_cleanup.insert(0, close)
+
+            # 失败资源只保留清理回调，不再放回连接池，也不重复关闭成功的句柄。
+            failed = []
+            for cleanup in self._pending_cleanup:
+                try:
+                    cleanup()
+                except Exception:
+                    failed.append(cleanup)
+            self._pending_cleanup = failed
+            return not failed
 
     # ---------- 执行状态 ----------
     def reset_execution_state(self):

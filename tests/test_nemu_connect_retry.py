@@ -238,6 +238,20 @@ class TestNemuConnectRetry(unittest.TestCase):
 
     # ==================== nemu_connect 专用超时 ====================
 
+    def test_cleanup_retries_old_client_without_evicting_replacement(self):
+        control = self._control()
+        old = control.client = self._client(None)
+        old.disconnect = mock.Mock(side_effect=[OSError('busy'), None])
+        with self.assertRaises(OSError):
+            control._cleanup()
+        self.assertIs(control.client, old)
+        self.assertFalse(self.nemu.NemuClient.connections)
+        new = self._client(None)
+        control._cleanup()
+        self.assertIsNone(control.client)
+        self.assertEqual(old.disconnect.call_count, 2)
+        self.assertIs(self.nemu.NemuClient.connections[_FOLDER + '1'], new)
+
     def test_connect_uses_dedicated_timeout(self):
         """nemu_connect 走专用超时（> 热路径 0.15s），nemu_capture_display 维持默认"""
         nemu = self.nemu

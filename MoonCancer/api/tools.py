@@ -487,7 +487,8 @@ def _tool_device_disconnect(ctx, force=False):
         raise ApiError(TASK_RUNNING,
                        f'配置 "{ctx.name}" 任务运行中，断开连接需 force=true（将先停止任务）',
                        detail={'cfg': ctx.name})
-    ctx.reset_device()
+    if ctx.reset_device() is False:
+        raise ApiError(DEVICE_NOT_READY, '设备清理未完成，请稍后重试', detail={'cfg': ctx.name})
     return {'cfg': ctx.name, 'disconnected': True, 'stopped_task': running}
 
 
@@ -496,7 +497,6 @@ def _tool_device_disconnect(ctx, force=False):
 def _tool_device_reconnect(ctx):
     """契约 §3.27 reconnect = disconnect(force) + connect。断开后 getDevice
     新建连接（连接池条目已随 reset_device 移除，不会复用旧实例）。"""
-    running = bool(getattr(ctx, 'is_running', False))
-    ctx.reset_device()
+    running = _tool_device_disconnect(ctx, force=True)['stopped_task']
     dev = _device_for(ctx)
     return _device_info(ctx, dev, stopped_task=running)

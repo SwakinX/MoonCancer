@@ -87,8 +87,11 @@ class Device:
         if empty_values:
             logger.warning(f"以下配置值不能为空: {', '.join(empty_values)}")
             return None
-        v = Device(cfg, auto_start=auto_start)
-        ctx.device = v
+        try:
+            v = Device(cfg, auto_start=auto_start, owner=ctx)
+            ctx.device = v
+        finally:
+            ctx._connecting_backend = None
         if v._ce is not None and not v._ce.pm:
             return None
         return v
@@ -99,7 +102,7 @@ class Device:
         for ctx in all_contexts():
             ctx.reset_device()
 
-    def __init__(self,cfg,auto_start=True):
+    def __init__(self, cfg, auto_start=True, owner=None):
         """初始化设备实例
 
         auto_start=False 时不自动拉起模拟器（仅等待已运行的实例就绪），
@@ -107,7 +110,7 @@ class Device:
         self.cfg = cfg
         self.simulatorType = cfg.simulatorType.value
         self.key = KEYMAP
-        self.I = self.types.get(self.simulatorType, Android).get_instance(cfg)
+        self.I = self.types.get(self.simulatorType, Android).get_instance(cfg, owner)
         self.isInited = False
         self._ce = None
         self.run_simulator(auto_start)

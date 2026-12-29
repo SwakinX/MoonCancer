@@ -32,7 +32,7 @@ import sys
 import tempfile
 import types
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'MoonCancer'))
 
@@ -283,6 +283,63 @@ class TestOverrideLifecycle(unittest.TestCase):
                                        config_override=override)
         self.svc._run_task(req, self.ctx)
         return done
+
+    def test_shared_backend_survives_plan_update_and_override(self):
+        from scripts.device.base import DeviceBase
+        backend, pm = Mock(), Mock()
+        peer = types.SimpleNamespace(device=types.SimpleNamespace(I=backend), is_running=True)
+        with patch.object(self.ctx_mod, 'all_contexts', return_value=[self.ctx, peer]), \
+                patch.object(DeviceBase, 'connections', {'active': backend}):
+            self.ctx.device = types.SimpleNamespace(I=backend, _ce=types.SimpleNamespace(pm=pm))
+            plans._tool_plan_update(self.ctx, {'instance_id': 12})
+            self.assertIsNone(self.ctx.device)
+            pm.close_process.assert_called_once()
+            self.ctx.device = types.SimpleNamespace(I=backend)
+            self.ctx.apply_config_override({'vmProcessName': 'other.exe'})
+            self.ctx.restore_config_override()
+            self.assertIsNone(self.ctx.device)
+            backend.reset.assert_not_called()
+            self.assertIs(DeviceBase.connections['active'], backend)
+            peer.device = None
+            self.ctx.device = types.SimpleNamespace(I=backend)
+            self.ctx.release_device()
+            backend.reset.assert_called_once()
+            self.assertFalse(DeviceBase.connections)
+
+    def test_backend_is_reserved_while_peer_connects(self):
+        from scripts.device.base import DeviceBase
+        peer = types.SimpleNamespace(device=None)
+        with patch.object(self.ctx_mod, 'all_contexts', return_value=[self.ctx, peer]), \
+                patch.object(DeviceBase, 'connections', {}):
+            backend = DeviceBase.get_instance(self.ctx.cfg)
+            self.ctx.device = types.SimpleNamespace(I=backend)
+            self.assertIs(DeviceBase.get_instance(self.ctx.cfg, peer), backend)
+            with patch.object(backend, 'reset') as reset:
+                self.ctx.release_device()
+                reset.assert_not_called()
+                self.assertIn(backend, DeviceBase.connections.values())
+
+    def test_force_stop_retries_only_failed_cleanup(self):
+        from scripts.device.base import DeviceBase
+        backend, pm = Mock(), Mock()
+        pm.close_process.side_effect = [OSError('busy'), OSError('busy'), None]
+        backend.reset.side_effect = [OSError('busy'), None]
+        self.ctx.device = types.SimpleNamespace(I=backend, _ce=types.SimpleNamespace(pm=pm))
+        with patch.object(self.ctx_mod, 'all_contexts', return_value=[self.ctx]), \
+                patch.object(self.ctx_mod, 'reset_runtime_state') as reset, \
+                patch.object(DeviceBase, 'connections', {'active': backend}):
+            for _ in range(2):
+                result = self.ctx_mod.force_stop_all()
+                self.assertFalse(result['success'])
+                self.assertEqual(result['reset_failed'], [self.name])
+                self.assertIsNone(self.ctx.device)
+                self.assertFalse(DeviceBase.connections)
+                self.assertTrue(self.ctx_mod.runtime_state_dirty())
+                reset.assert_not_called()
+            self.assertTrue(self.ctx_mod.force_stop_all()['success'])
+            reset.assert_called_once()
+            self.assertEqual(pm.close_process.call_count, 3)
+            self.assertEqual(backend.reset.call_count, 2)
 
     def test_connection_override_and_saved_settings(self):
         settings = {'launch_cmdline': 'Emulator.exe', 'instance_id': 2, 'device': '127.0.0.1:5555'}

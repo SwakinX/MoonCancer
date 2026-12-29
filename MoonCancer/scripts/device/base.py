@@ -32,18 +32,20 @@ class DeviceBase:
     client: Optional[Any] = None
 
     @classmethod
-    def get_instance(cls, cfg) -> "DeviceBase":
+    def get_instance(cls, cfg, owner=None) -> "DeviceBase":
         key = (cfg.device.value, cfg.instanceID.value)
         with cls._pool_lock:
-            for (k, v) in cls.connections.items():
-                if isinstance(v, cls) and v.device == cfg.device.value and v.instance_id == cfg.instanceID.value:
-                    # 复用已建立的连接，但配置可能已被修改，刷新快照字段
-                    v.hydrate(cfg)
-                    return v
-        v = cls(cfg)
-        with cls._pool_lock:
-            cls.connections[key] = v
-        return v
+            for backend in list(cls.connections.values()):
+                if isinstance(backend, cls) and (backend.device, backend.instance_id) == key:
+                    backend.hydrate(cfg)
+                    break
+            else:
+                backend = cls(cfg)
+                cls.connections[key] = backend
+            # 模拟器就绪前 Device 尚未挂到上下文，先登记正在使用的后端。
+            if owner is not None:
+                owner._connecting_backend = backend
+            return backend
 
     def hydrate(self, cfg) -> None:
         """从配置快照刷新连接级字段（复用/构造共用，消除三处重复复制）"""

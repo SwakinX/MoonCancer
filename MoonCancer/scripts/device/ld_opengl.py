@@ -173,13 +173,13 @@ class LDControl(Android):
             logger.warning("Invalid serial. Unable to use Init NemuControl.")
 
     def _cleanup(self):
-        super()._cleanup()
         try:
+            super()._cleanup()
+        finally:
             if self.ldclient:
-                self.ldclient.release_instance(self.EmulatorInfo_path,self.instance_id)
-        except Exception as e:
-            logger.debug(e)
-        self.ldclient = None 
+                self.ldclient.release_instance(self.EmulatorInfo_path, self.instance_id)
+                self.ldclient = None
+
     def isRunning(self):
         return self.manager.is_running(self.instance_id)
 
