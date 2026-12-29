@@ -146,7 +146,7 @@ jobs:
         shell: pwsh
         run: |
           cd ${{ github.workspace }}
-          uv run devTools\replace.py
+          uv run --no-dev devTools\replace.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           .\build.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

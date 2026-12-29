@@ -32,7 +32,7 @@ $nofollowRapidocr = @(
 # 排除-通用：测试/文档/示例、pywin32 事件日志
 $nofollowMisc = @(
         'tests', 'docs', 'examples', 'demos', '__pycache__', '*.tests', '*.docs', '*.examples',
-        'win32evtlogutil'
+        'win32evtlogutil', 'pydantic.mypy', 'mypy'
 ) -join ','
 # 排除-aiohttp：只保留客户端能力，去掉 web 服务端子模块
 $nofollowAiohttp = @(
