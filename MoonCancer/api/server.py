@@ -687,6 +687,8 @@ def start_server(port=None) -> bool:
     with _lifecycle_lock:
         if is_running():
             return True
+        if _thread is not None and _thread.is_alive():
+            raise RuntimeError('MCP 服务仍在停止中，请稍后重试')
         if not _api_enabled():
             return False
         import uvicorn
@@ -709,7 +711,7 @@ def start_server(port=None) -> bool:
         deadline = time.monotonic() + 5
         while _thread.is_alive() and not srv.started and time.monotonic() < deadline:
             time.sleep(0.01)
-        if not srv.started:
+        if not srv.started or srv.should_exit or not _thread.is_alive():
             srv.should_exit = True
             sock.close()
             raise RuntimeError('MCP 服务启动失败')
@@ -739,4 +741,5 @@ def stop_server() -> bool:
 
 
 def is_running() -> bool:
-    return _thread is not None and _thread.is_alive()
+    srv, thread = _server, _thread
+    return bool(srv and srv.started and not srv.should_exit and thread and thread.is_alive())

@@ -510,22 +510,38 @@ class SettingInterface(DraggableScrollArea):
             self._refreshApiAddress()
 
     def __onApiEnableChanged(self, checked: bool, restart=False):
-        try:
+        if not self.apiEnableCard.isEnabled():
+            return
+        self.apiEnableCard.setEnabled(False)
+        self.apiLanCard.setEnabled(False)
+        self.apiPortCard.setEnabled(False)
+        self.apiTokenCard.setEnabled(False)
+
+        def switch():
             from api.server import start_server, stop_server
             if restart or not checked:
                 stop_server()
-            if checked:
-                start_server()
-        except Exception as e:
-            logger.warning(f'MCP 服务切换失败: {e!r}')
+            if checked and not start_server():
+                raise RuntimeError('MCP 服务未启动')
+
+        self._run_in_background(switch, lambda res: self.__onApiSwitched(checked, res),
+                                self.tr('正在切换 MCP 服务，请稍候…'))
+
+    def __onApiSwitched(self, checked, result):
+        self.apiEnableCard.setEnabled(True)
+        self.apiLanCard.setEnabled(True)
+        self.apiPortCard.setEnabled(True)
+        self.apiTokenCard.setEnabled(cfgGUI.apiLan.value)
+        self._refreshApiAddress()
+        status, detail = result
+        if status != 'ok':
             InfoBar.warning(
                 self.tr('MCP 服务'),
-                self.tr('服务启动失败（端口被占用？），可关闭开关后重试: {0}').format(repr(e)[:120]),
+                self.tr('服务切换失败，请稍后重试: {0}').format(str(detail)[:120]),
                 duration=5000,
                 parent=self
             )
             return
-        self._refreshApiAddress()
         if checked:
             # 首次开启已在启动前生成 token（auth.ensure_api_config），刷新掩码显示
             self.apiTokenCard.refresh()

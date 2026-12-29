@@ -37,6 +37,16 @@ def service(tmp_path, monkeypatch):
     assert not server.is_running()
 
 
+def test_stopping_thread_is_not_a_running_service(monkeypatch):
+    thread = types.SimpleNamespace(is_alive=lambda: True)
+    srv = types.SimpleNamespace(started=True, should_exit=True)
+    monkeypatch.setattr(server, '_thread', thread)
+    monkeypatch.setattr(server, '_server', srv)
+    assert not server.is_running()
+    with pytest.raises(RuntimeError, match='停止中'):
+        server.start_server()
+
+
 def test_access_and_rotation(service):
     async def check():
         transport = httpx.ASGITransport(app=server._app(True), client=('192.168.1.20', 11111))

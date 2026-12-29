@@ -19,6 +19,7 @@ import os
 import pathlib
 import sys
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -66,6 +67,13 @@ class ApiSettingCardsSmoke(unittest.TestCase):
         for p in cls._patchers:
             p.stop()
         cls._tmp.cleanup()
+
+    def setUp(self):
+        # 普通绑定测试同步执行，实际后台切换在专门的线程测试中覆盖。
+        self.background = mock.patch.object(self.ui, '_run_in_background',
+                                            lambda work, done, text: done(('ok', work())))
+        self.background.start()
+        self.addCleanup(self.background.stop)
 
     # ---- 控件存在与绑定 ----
 
@@ -196,6 +204,60 @@ class ApiSettingCardsSmoke(unittest.TestCase):
             button.click()
             self.assertEqual(clipboard.text(), 'http://10.0.0.8:28765/mcp')
             self.ui.apiLanCard.setChecked(False)
+
+    def test_restart_runs_off_ui_thread_and_recovers_on_error(self):
+        from PySide6.QtCore import QObject, Qt, Slot
+        from PySide6.QtTest import QTest
+        from common.signal import signal
+
+        class Receiver(QObject):
+            @Slot(object)
+            def finish(self, callback):
+                callback()
+
+        receiver = Receiver()
+        entered, resume = threading.Event(), threading.Event()
+        calls = []
+
+        def stop():
+            calls.append(('stop', threading.current_thread()))
+            entered.set()
+            resume.wait(3)
+
+        def start():
+            calls.append(('start', threading.current_thread()))
+            raise RuntimeError('port busy')
+
+        ui = self.ui
+        with mock.patch.object(server, 'start_server', return_value=True), mock.patch.object(server, 'stop_server'), \
+                mock.patch('view.setting_interface.InfoBar') as bar:
+            ui.apiEnableCard.setChecked(True)
+            ui.apiLanCard.setChecked(False)
+            self.background.stop()
+            signal.ui_request.connect(receiver.finish, Qt.QueuedConnection)
+            try:
+                with mock.patch.object(server, 'stop_server', stop), mock.patch.object(server, 'start_server', start):
+                    ui.apiLanCard.setChecked(True)
+                    self.assertTrue(entered.wait(2))
+                    self.assertFalse(ui.apiEnableCard.isEnabled())
+                    self.assertFalse(ui.apiLanCard.isEnabled())
+                    self.assertFalse(ui.apiPortCard.isEnabled())
+                    resume.set()
+                    for _ in range(200):
+                        if ui.apiEnableCard.isEnabled():
+                            break
+                        QTest.qWait(10)
+                    self.assertTrue(ui.apiEnableCard.isEnabled())
+                    self.assertTrue(ui.apiLanCard.isEnabled())
+                    self.assertTrue(ui.apiPortCard.isEnabled())
+                    self.assertEqual([name for name, _ in calls], ['stop', 'start'])
+                    self.assertTrue(all(t is not threading.main_thread() for _, t in calls))
+                    bar.warning.assert_called_once()
+            finally:
+                resume.set()
+                signal.ui_request.disconnect(receiver.finish)
+                self.background.start()
+                ui.apiLanCard.setChecked(False)
 
     def test_lan_switch_restarts_enabled_service(self):
         with mock.patch.object(server, 'start_server') as start, mock.patch.object(server, 'stop_server') as stop, \
