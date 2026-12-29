@@ -3,6 +3,10 @@ name: Build Windows Executable
 on:
   workflow_dispatch:
     inputs:
+      build_only:
+        description: "仅生成测试产物，跳过版本检查，不创建或覆盖 Release"
+        type: boolean
+        default: false
       ignore_version:
         description: "无视版本检查（标签已存在也强制构建）"
         type: boolean
@@ -52,7 +56,7 @@ jobs:
   build:
     runs-on: windows-latest
     needs: [check]
-    if: needs.check.outputs.should_build == 'true' || (github.event_name == 'workflow_dispatch' && github.event.inputs.ignore_version == 'true')
+    if: inputs.build_only || needs.check.outputs.should_build == 'true' || inputs.ignore_version
     strategy:
       matrix:
         platform: [x64]
@@ -172,7 +176,19 @@ jobs:
           Add-Content -Path $env:GITHUB_OUTPUT -Value "zipPath=$zipName"
         id: zip
 
+      - name: Upload test build
+        if: inputs.build_only
+        uses: actions/upload-artifact@v4
+        with:
+          name: MoonCancer-${{ matrix.platform }}-${{ github.sha }}
+          path: |
+            ${{ steps.zip.outputs.zipPath }}
+            ${{ steps.build.outputs.setupPath }}
+          if-no-files-found: error
+          compression-level: 0
+
       - name: Generate release notes from commits
+        if: ${{ !inputs.build_only }}
         id: notes
         shell: pwsh
         run: |
@@ -233,7 +249,7 @@ jobs:
           Add-Content -Path $env:GITHUB_OUTPUT -Value $delimiter
 
       - name: Create Release
-        if: success() && needs.check.outputs.tag != ''
+        if: success() && !inputs.build_only && needs.check.outputs.tag != ''
         uses: ncipollo/release-action@v1
         with:
           tag: ${{ needs.check.outputs.tag }}
