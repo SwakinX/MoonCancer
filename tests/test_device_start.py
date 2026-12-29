@@ -68,6 +68,25 @@ def test_mumu_launch_fallback(monkeypatch):
     adb.ADB.assert_not_called()
 
 
+def test_mumu_global_uses_selected_manager_for_adb(monkeypatch):
+    from unittest.mock import Mock
+    from scripts.emulator_manager import manager
+    from scripts.device.fastcap import adb
+
+    exe = r'C:\Program Files\MuMu Global\MuMuManager.exe'
+    monkeypatch.setattr(manager, '_mumu_manager_path', lambda kind: exe if kind == 'mumu_global' else None)
+    mumu = manager.MuMuManager()
+    monkeypatch.setattr(mumu, 'get_app_state', Mock(side_effect=['stopped'] * 5 + ['running']))
+    monkeypatch.setattr(manager.time, 'sleep', lambda _: None)
+    monkeypatch.setattr(adb, 'ADB', Mock())
+    run = Mock(return_value=subprocess.CompletedProcess([], 0, '{"adb_host":"127.0.0.1","adb_port":17444}'))
+    monkeypatch.setattr(manager, 'safe_run', run)
+    assert mumu.launch_app(1, 'com.example.game')
+    run.assert_called_with([exe, 'adb', '-v', '1'])
+    adb.ADB.assert_called_once_with('127.0.0.1:17444')
+    adb.ADB.return_value.shell.assert_called_once_with('monkey -p com.example.game -c android.intent.category.LAUNCHER 1')
+
+
 def test_servant_count_unknown_and_limit():
     from types import SimpleNamespace
     from scripts.detect.detector import XDetectJP

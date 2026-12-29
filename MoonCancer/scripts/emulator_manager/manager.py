@@ -68,6 +68,20 @@ def _ld_manager_path(version: str = "9") -> str:
     return os.path.join(install_dir, 'ldconsole.exe')
 
 
+def _mumu_adb_address(exe_path, instance_id):
+    if not exe_path:
+        return None
+    instance_id = int(instance_id or 0)
+    if not 0 <= instance_id <= 1536:
+        raise ValueError('INVALID_INPUT')
+    proc = safe_run([exe_path, 'adb', '-v', str(instance_id)])
+    info = json.loads(proc.stdout)
+    try:
+        return f"{info['adb_host']}:{info['adb_port']}"
+    except (KeyError, TypeError):
+        return f"127.0.0.1:{instance_id * 32 + 16384}"
+
+
 def get_simulator_port(simulator_type: str, multi_instance: Union[str, int, None]):
     """按模拟器类型计算 adb 地址"""
     if simulator_type == "bluestacks_nxt":
@@ -89,22 +103,7 @@ def get_simulator_port(simulator_type: str, multi_instance: Union[str, int, None
             raise FileNotFoundError('simulators not founded')
 
     elif simulator_type in ("mumu", "mumu_global"):
-        def get_mumu_adb_info(multi_instance):
-            exe_path = _mumu_manager_path(simulator_type)
-            if exe_path:
-                cmd = f'{exe_path} adb -v {multi_instance}'
-                proc = safe_run(cmd)
-                adb_info = json.loads(proc.stdout)
-                try:
-                    return f"{adb_info['adb_host']}:{adb_info['adb_port']}"
-                except (KeyError, TypeError):
-                    return f"127.0.0.1:{int(multi_instance) * 32 + 16384}"
-        if multi_instance is None:
-            multi_instance = 0
-        if int(multi_instance) <= 1536:
-            return get_mumu_adb_info(multi_instance)
-        else:
-            raise ValueError('INVALID_INPUT')
+        return _mumu_adb_address(_mumu_manager_path(simulator_type), multi_instance)
 
     elif simulator_type == "yeshen":
         if multi_instance is not None and multi_instance != 1:
@@ -331,7 +330,7 @@ class MuMuManager(SimulatorManager):
             return "MuMuVMMHeadless.exe"
 
     def get_adb_port(self, instance_id: int):
-        return self.get_simulator_port('mumu', instance_id)
+        return _mumu_adb_address(self.manager_path or self.get_manager_path(), instance_id)
 
     def is_running(self, instance_id: int):
         try:
