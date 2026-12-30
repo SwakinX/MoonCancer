@@ -450,6 +450,31 @@ class TaskContext:
         if any(k in values and values[k] != getattr(self.cfg, k).value for k in keys):
             self.release_device()
 
+    def finish_connection(self, device):
+        """将连接登记移交给已构造的设备，失败时由最后的使用方负责清理。"""
+        from scripts.device.base import DeviceBase
+        with self._cleanup_lock:
+            with DeviceBase._pool_lock:
+                backend, self._connecting_backend = self._connecting_backend, None
+                if device is not None:
+                    self.device = device
+                    return
+                if backend is None:
+                    return
+                self._queue_backend_reset(backend)
+            self._run_pending_cleanup()
+
+    def _queue_backend_reset(self, backend):
+        """调用方持有连接池锁，实际 reset 在锁外执行。"""
+        from scripts.device.base import DeviceBase
+        for ctx in all_contexts():
+            if getattr(ctx, '_connecting_backend', None) is backend or getattr(ctx.device, 'I', None) is backend:
+                return
+        for key, pooled in list(DeviceBase.connections.items()):
+            if pooled is backend:
+                del DeviceBase.connections[key]
+        self._pending_cleanup.append(backend.reset)
+
     def release_device(self):
         with self._cleanup_lock:
             dev = self.device
@@ -457,16 +482,7 @@ class TaskContext:
                 from scripts.device.base import DeviceBase
                 with DeviceBase._pool_lock:
                     self.device = None
-                    shared = any(
-                        other is not self and (getattr(other, '_connecting_backend', None) is dev.I
-                                               or getattr(other.device, 'I', None) is dev.I)
-                        for other in all_contexts()
-                    )
-                    if not shared:
-                        for key, backend in list(DeviceBase.connections.items()):
-                            if backend is dev.I:
-                                del DeviceBase.connections[key]
-                        self._pending_cleanup.append(dev.I.reset)
+                    self._queue_backend_reset(dev.I)
 
             self.restart_thread = None
             self.ce_pid = self.ce_pid_by = None
@@ -479,15 +495,18 @@ class TaskContext:
                 if close:
                     self._pending_cleanup.insert(0, close)
 
-            # 失败资源只保留清理回调，不再放回连接池，也不重复关闭成功的句柄。
-            failed = []
-            for cleanup in self._pending_cleanup:
-                try:
-                    cleanup()
-                except Exception:
-                    failed.append(cleanup)
-            self._pending_cleanup = failed
-            return not failed
+            return self._run_pending_cleanup()
+
+    def _run_pending_cleanup(self):
+        # 失败资源只保留清理回调，不再放回连接池，也不重复关闭成功的句柄。
+        failed = []
+        for cleanup in self._pending_cleanup:
+            try:
+                cleanup()
+            except Exception:
+                failed.append(cleanup)
+        self._pending_cleanup = failed
+        return not failed
 
     # ---------- 执行状态 ----------
     def reset_execution_state(self):

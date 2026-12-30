@@ -87,11 +87,11 @@ class Device:
         if empty_values:
             logger.warning(f"以下配置值不能为空: {', '.join(empty_values)}")
             return None
+        v = None
         try:
             v = Device(cfg, auto_start=auto_start, owner=ctx)
-            ctx.device = v
         finally:
-            ctx._connecting_backend = None
+            ctx.finish_connection(v)
         if v._ce is not None and not v._ce.pm:
             return None
         return v

@@ -308,7 +308,8 @@ class TestOverrideLifecycle(unittest.TestCase):
 
     def test_backend_is_reserved_while_peer_connects(self):
         from scripts.device.base import DeviceBase
-        peer = types.SimpleNamespace(device=None)
+        peer = self.ctx_mod.TaskContext('connecting')
+        self.addCleanup(peer.dispose)
         with patch.object(self.ctx_mod, 'all_contexts', return_value=[self.ctx, peer]), \
                 patch.object(DeviceBase, 'connections', {}):
             backend = DeviceBase.get_instance(self.ctx.cfg)
@@ -318,6 +319,54 @@ class TestOverrideLifecycle(unittest.TestCase):
                 self.ctx.release_device()
                 reset.assert_not_called()
                 self.assertIn(backend, DeviceBase.connections.values())
+                device = types.SimpleNamespace(I=backend)
+                peer.finish_connection(device)
+                self.assertIs(peer.device, device)
+                self.assertIsNone(peer._connecting_backend)
+                reset.assert_not_called()
+                peer.release_device()
+                reset.assert_called_once()
+
+    def test_failed_connection_releases_only_last_backend_user(self):
+        from scripts.device import controller
+        from scripts.device.base import DeviceBase
+
+        peer = self.ctx_mod.TaskContext('connecting')
+        self.addCleanup(peer.dispose)
+        cfg = types.SimpleNamespace(**{key: types.SimpleNamespace(value=value) for key, value in {
+            'device': 'test', 'instanceID': 1, 'simulatorType': 'other', 'packageName': 'test',
+            'launchCmdline': 'test', 'reisou': ['test'],
+        }.items()})
+        with patch.object(self.ctx_mod, 'all_contexts', return_value=[self.ctx, peer]), \
+                patch.object(controller, 'current_ctx', return_value=peer), \
+                patch.dict(controller.Device.types, {'other': DeviceBase}), \
+                patch.object(DeviceBase, 'connections', {}):
+            backend = DeviceBase.get_instance(cfg)
+            self.ctx.device = types.SimpleNamespace(I=backend)
+            backend.reset = Mock(side_effect=[OSError('busy'), None])
+
+            def timeout(auto_start):
+                self.assertIs(peer._connecting_backend, backend)
+                if release_first:
+                    self.ctx.release_device()
+                backend.reset.assert_not_called()
+                raise TimeoutError('not ready')
+
+            with patch.object(controller.Device, 'run_simulator', side_effect=timeout):
+                for release_first in (False, True):
+                    with self.assertRaisesRegex(TimeoutError, 'not ready'):
+                        controller.Device.getDevice(cfg)
+                    self.assertIsNone(peer.device)
+                    self.assertIsNone(peer._connecting_backend)
+                    if not release_first:
+                        self.assertIn(backend, DeviceBase.connections.values())
+                        backend.reset.assert_not_called()
+
+            backend.reset.assert_called_once()
+            self.assertFalse(DeviceBase.connections)
+            self.assertTrue(peer.release_device())
+            self.assertTrue(self.ctx.release_device())
+            self.assertEqual(backend.reset.call_count, 2)
 
     def test_force_stop_retries_only_failed_cleanup(self):
         from scripts.device.base import DeviceBase
