@@ -190,7 +190,8 @@ def reset_runtime_state():
     设备连接池、MuMu IPC 连接池与线程池、检测缓存、全局调度器等"""
     try:
         from scripts.device.base import DeviceBase
-        DeviceBase.connections.clear()
+        with DeviceBase._pool_lock:
+            DeviceBase.connections.clear()
     except Exception:
         pass
     try:
@@ -235,7 +236,7 @@ def runtime_state_dirty() -> bool:
     """是否存在已初始化的运行时状态（设备连接、IPC 池等），用于判断"仅重置"是否有意义"""
     try:
         for ctx in all_contexts():
-            if ctx.device is not None:
+            if ctx.device is not None or ctx._pending_cleanup:
                 return True
     except Exception:
         pass
@@ -254,25 +255,31 @@ def runtime_state_dirty() -> bool:
     return False
 
 
-def force_stop_all(timeout: float = 15):
-    """强制结束所有任务并重置运行时状态（标题栏"强制结束"按钮）。
-
-    阻塞调用，建议在后台线程执行。上下文保留注册（日志/配置），
-    设备连接销毁，下次启动任务时自动重新初始化。返回处理过的上下文列表。"""
+def force_stop_all(timeout: float = 15) -> dict:
+    """先广播停止。仍有在用连接时保留共享池，允许稍后再次重置。"""
     contexts = all_contexts()
-    for ctx in contexts:
+    running = [c for c in contexts if c.is_running]
+    for ctx in running:
+        if ctx.run is not None:
+            ctx.run.force_stop = True  # 排空上一轮辅助线程期间可能尚未创建新令牌
         ctx.schedule.stop('Force stop', kind=StopKind.FORCE_STOP)
+    for ctx in running:
+        ctx._thread.join(timeout=timeout)
+    pending = [c.name for c in running if c.is_running]
+    reset, failed = [], []
     for ctx in contexts:
-        t = ctx._thread
-        if t is not None and t.is_alive():
-            t.join(timeout=timeout)
-    for ctx in contexts:
+        if ctx.name in pending:
+            continue
         try:
-            ctx.reset_device(wait=False, timeout=0)
+            ok = ctx.reset_device(wait=False, timeout=0)
+            (failed if ok is False else reset).append(ctx.name)
         except Exception:
-            pass
-    reset_runtime_state()
-    return contexts
+            failed.append(ctx.name)
+    if not pending and not failed:
+        reset_runtime_state()
+    return {'success': not pending and not failed, 'still_running': pending,
+            'stopped': [c.name for c in running if c.name not in pending],
+            'reset': reset, 'reset_failed': failed}
 
 
 class TaskContext:
@@ -300,6 +307,9 @@ class TaskContext:
         from scripts.task.manager import TaskManager
         self.task_manager = TaskManager(self)
         self.device = None
+        self._connecting_backend = None
+        self._cleanup_lock = threading.Lock()
+        self._pending_cleanup = []
         self.restart_thread = None
         self.ce_pid = None  # CheatEngine 附加的模拟器进程 pid（提前登记用）
         self.ce_pid_by = None  # ce_pid 来源（'pre_registered'/'auto'/'dialog'/'attach'；status device.process.resolved_by 读端）
@@ -317,6 +327,8 @@ class TaskContext:
         self.guardian_thread = None
         self.skip_thread = None
         self._thread = None
+        self.run = None
+        self.last_api_task = None
         self._log_handler = None
         self._attach_log_handler()
 
@@ -378,6 +390,7 @@ class TaskContext:
         同步 fuse.max。"""
         if not overrides:
             return
+        self.release_if_changed(overrides)
         self._override_backup = {attr: getattr(self.cfg, attr).value for attr in overrides}
         self._override_fuse_backup = self.fuse.max if 'fuseFrames' in overrides else None
         self._active_override = dict(overrides)
@@ -396,6 +409,7 @@ class TaskContext:
                                        self._override_fuse_backup)
         if not overrides:
             return
+        self.release_if_changed(backup)
         self._active_override = None
         self._override_backup = None
         self._override_fuse_backup = None
@@ -427,33 +441,72 @@ class TaskContext:
                 self._thread.join(timeout=timeout)
                 if self._thread.is_alive():
                     print(f'[Context] config {self.name} task thread did not exit in {timeout}s')
-        dev, self.device = self.device, None
-        self.restart_thread = None
-        self.ce_pid = None
-        self.ce_pid_by = None  # 占用凭据作废时来源标记一并清（下次附加重新落源）
-        self.cheat_engine = None  # 设备已销毁，缓存的附加句柄一并作废
-        if dev is None:
-            return
-        # 同步移除 DeviceBase.connections 池条目（防滞留旧实例被 UI 路径复用）
+                    return False
+        return self.release_device()
+
+    def release_if_changed(self, values):
+        """启动或连接目标变化时，防止后续操作沿用上一实例的连接和进程。"""
+        keys = ('device', 'instanceID', 'simulatorType', 'launchCmdline', 'packageName', 'vmProcessName')
+        if any(k in values and values[k] != getattr(self.cfg, k).value for k in keys):
+            self.release_device()
+
+    def finish_connection(self, device):
+        """将连接登记移交给已构造的设备，失败时由最后的使用方负责清理。"""
         from scripts.device.base import DeviceBase
-        for k in [k for k, v in DeviceBase.connections.items() if v is dev.I]:
-            del DeviceBase.connections[k]
-        try:
-            # 读 _ce 原始属性：释放句柄不应触发 ce property 的重新附加
-            ce = getattr(dev, '_ce', None)
+        with self._cleanup_lock:
+            with DeviceBase._pool_lock:
+                backend, self._connecting_backend = self._connecting_backend, None
+                if device is not None:
+                    self.device = device
+                    return
+                if backend is None:
+                    return
+                self._queue_backend_reset(backend)
+            self._run_pending_cleanup()
+
+    def _queue_backend_reset(self, backend):
+        """调用方持有连接池锁，实际 reset 在锁外执行。"""
+        from scripts.device.base import DeviceBase
+        for ctx in all_contexts():
+            if getattr(ctx, '_connecting_backend', None) is backend or getattr(ctx.device, 'I', None) is backend:
+                return
+        for key, pooled in list(DeviceBase.connections.items()):
+            if pooled is backend:
+                del DeviceBase.connections[key]
+        self._pending_cleanup.append(backend.reset)
+
+    def release_device(self):
+        with self._cleanup_lock:
+            dev = self.device
+            if dev is not None:
+                from scripts.device.base import DeviceBase
+                with DeviceBase._pool_lock:
+                    self.device = None
+                    self._queue_backend_reset(dev.I)
+
+            self.restart_thread = None
+            self.ce_pid = self.ce_pid_by = None
+            # 只读已有句柄，不能触发 ce 属性的惰性附加。
+            ce = getattr(dev, '_ce', None) or self.cheat_engine
+            self.cheat_engine = None
             pm = getattr(ce, 'pm', None)
             if pm is not None:
-                # 兼容不同 pymem 版本的句柄释放方法
-                if hasattr(pm, 'close_process'):
-                    pm.close_process()
-                elif hasattr(pm, 'close'):
-                    pm.close()
-        except Exception:
-            pass
-        try:
-            dev.I.reset()
-        except Exception:
-            pass
+                close = getattr(pm, 'close_process', None) or getattr(pm, 'close', None)
+                if close:
+                    self._pending_cleanup.insert(0, close)
+
+            return self._run_pending_cleanup()
+
+    def _run_pending_cleanup(self):
+        # 失败资源只保留清理回调，不再放回连接池，也不重复关闭成功的句柄。
+        failed = []
+        for cleanup in self._pending_cleanup:
+            try:
+                cleanup()
+            except Exception:
+                failed.append(cleanup)
+        self._pending_cleanup = failed
+        return not failed
 
     # ---------- 执行状态 ----------
     def reset_execution_state(self):

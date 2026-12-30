@@ -13,13 +13,13 @@
         },
         {
             "path": "config/detect.json",
-            "size": 20490,
-            "md5": "dd74cecc7beefac051d6a309f2e78716"
+            "size": 20512,
+            "md5": "6053ce7e344583f7fa42f3e2064856e6"
         },
         {
             "path": "config/detect_meta.json",
             "size": 38016,
-            "md5": "c25213bddb73afadee37c8e4b68f4345"
+            "md5": "7febd49aefa12fb554c4c73669a1c35a"
         },
         {
             "path": "config/voice_roles.json",

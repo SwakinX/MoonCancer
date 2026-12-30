@@ -3,7 +3,7 @@
 
 本模块只做「注册表条目的实现」；注册表机制见 registry.py。工具均以
 fn(ctx, **kwargs) 形态实现——invoke 已完成 resolve_ctx + bind，ctx 即目标
-配置的任务上下文。task_start 不注册（契约 §3.16：经确认门后随阶段 2 加）。
+配置的任务上下文。task_run 由 MCP 服务通过 confirm 提交。
 
 设备解析（navigate 组）：ctx.device 为空时 Device.getDevice(cfg,
 auto_start=False) 被动连接（**不拉起模拟器**，契约 §3.10 的
@@ -376,81 +376,24 @@ def _tool_task_stop(ctx, reason='user requested', wait=True, timeout=10.0):
     return out
 
 
-@tool('task_restart', 'task', False,
-      '重启该配置最近任务（last_task；运行中拒绝；API 受理的任务全参重放）',
-      side_effect='restart_task')
+@tool('task_restart', 'task', False, '重放最近一次任务及其临时配置', side_effect='restart_task')
 def _tool_task_restart(ctx):
-    """契约 §3.18。忠实重放：
-
-    - stored = ctx.last_api_task（task_start 受理成功登记的全参快照，confirm.
-      _remember_api_task）且 stored.task == last_task 类型 → **全参重放**：
-      override 蛇形名换属性名（plans.ATTR_BY_SNAKE）→ _submit_task(count/
-      quest_pos/config_override/auto_start 全透传)；临时覆盖随重放登记
-      task.started 的一次性载荷（提交失败显式清理）；
-    - 无 stored（UI 启动的任务，或 stored 任务类型与 last_task 不符）→
-      _submit_task 缺省参数；
-    - 提交经 confirm._submit_task（TaskRequest(skip_confirm=True)）——重启
-      不弹主线程 UI 确认框（策略判断由调用方/插件侧负责）。
-
-    结果与错误口径与 task_start 一致；响应 {restarted, task, replayed}
-    （replayed=stored 匹配即全参重放）。"""
+    from . import confirm
     if ctx.is_running:
-        raise ApiError(TASK_RUNNING, f'配置 "{ctx.name}" 任务运行中，先 task_stop 再重启',
-                       detail={'cfg': ctx.name})
-    last = ctx.task_manager.last_task
-    if last is None:
-        raise ApiError(NOT_FOUND, f'配置 "{ctx.name}" 没有可重启的最近任务',
-                       detail={'cfg': ctx.name})
-    task = last.task_type.value
+        raise ApiError(TASK_RUNNING, f'配置 "{ctx.name}" 任务运行中', detail={'cfg': ctx.name})
     stored = getattr(ctx, 'last_api_task', None)
-    replayed = isinstance(stored, dict) and stored.get('task') == task
-    if replayed:
-        override_snake = stored.get('override_snake') or None
-        auto_start = bool(stored.get('auto_start', True))
-        count = stored.get('count')
-        quest_pos = stored.get('quest_pos')
-        override_attrs = None
-        if override_snake:
-            from . import plans
-            override_attrs = {plans.ATTR_BY_SNAKE[snake]: value
-                              for snake, value in override_snake.items()}
+    last = ctx.task_manager.last_task
+    if stored and getattr(ctx, 'run', None) and ctx.run.task == stored['task']:
+        task = stored['task']
+    elif last is not None:
+        task = last.task_type.value
     else:
-        override_snake = None
-        auto_start = True
-        count = quest_pos = None
-        override_attrs = None
-    if override_snake:
-        # 重放的临时覆盖登记 task.started 一次性载荷（task_start 同款；
-        # 提交失败/异常路径显式清理，防残留串到该配置下一轮 task.started）
-        from . import events
-        events.get_bus().set_pending_override(ctx.name, dict(override_snake))
-    from . import confirm as _confirm
-    try:
-        ok = _confirm._submit_task(ctx.name, task, auto_start, count, quest_pos,
-                                   config_override=override_attrs)
-    except BaseException:
-        if override_snake:
-            from . import events
-            events.get_bus().pop_pending_override(ctx.name)
-        raise
-    if not ok:
-        if override_snake:
-            from . import events
-            events.get_bus().pop_pending_override(ctx.name)
-        # submit 返回 False：幂等拒绝（他人并发启动）或主线程校验失败
-        if ctx.is_running:
-            raise ApiError(TASK_RUNNING, f'配置 "{ctx.name}" 任务已被并发启动', detail={'cfg': ctx.name})
-        raise ApiError(INTERNAL, '任务提交被拒绝（主线程校验失败或并发启动）',
-                       detail={'cfg': ctx.name, 'task': task})
-    return {'restarted': True, 'task': task, 'replayed': replayed}
+        raise ApiError(NOT_FOUND, f'配置 "{ctx.name}" 没有可重启的最近任务', detail={'cfg': ctx.name})
+    if not stored or stored['task'] != task:
+        return confirm.submit(ctx, task)
+    return confirm.submit(ctx, task, stored.get('auto_start', True),
+                          stored.get('quest_pos'), stored.get('override_snake'))
 
-
-# task_start 有意不注册：由 HTTP 路由直接映射 confirm.task_start（契约 §3.16）。
-
-
-# ==================== 设备连接生命周期（契约 §3.27） ====================
-# 观察类端点不隐式建连（无设备一律 DEVICE_NOT_READY）：连接由本组显式建立，
-# 或经任一 navigate 动作被动建立——避免观察轮询对未连接配置反复阻塞等待。
 
 def _device_info(ctx, dev, **extra):
     """连接信息组装（ce 只读 _ce 现状，不触惰性附加——多开歧义不在连接路径弹出）"""
@@ -544,7 +487,8 @@ def _tool_device_disconnect(ctx, force=False):
         raise ApiError(TASK_RUNNING,
                        f'配置 "{ctx.name}" 任务运行中，断开连接需 force=true（将先停止任务）',
                        detail={'cfg': ctx.name})
-    ctx.reset_device()
+    if ctx.reset_device() is False:
+        raise ApiError(DEVICE_NOT_READY, '设备清理未完成，请稍后重试', detail={'cfg': ctx.name})
     return {'cfg': ctx.name, 'disconnected': True, 'stopped_task': running}
 
 
@@ -553,7 +497,6 @@ def _tool_device_disconnect(ctx, force=False):
 def _tool_device_reconnect(ctx):
     """契约 §3.27 reconnect = disconnect(force) + connect。断开后 getDevice
     新建连接（连接池条目已随 reset_device 移除，不会复用旧实例）。"""
-    running = bool(getattr(ctx, 'is_running', False))
-    ctx.reset_device()
+    running = _tool_device_disconnect(ctx, force=True)['stopped_task']
     dev = _device_for(ctx)
     return _device_info(ctx, dev, stopped_task=running)

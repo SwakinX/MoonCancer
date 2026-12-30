@@ -59,7 +59,7 @@ class ApiTokenSettingCard(SettingCard):
         if not token:
             InfoBar.warning(
                 self.tr('访问令牌'),
-                self.tr('尚未生成访问令牌，先开启上方"启用开放接口"'),
+                self.tr('尚未生成访问令牌，先开启上方"启用 MCP 服务"'),
                 duration=3000,
                 parent=self._toast_parent())
             return

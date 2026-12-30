@@ -242,7 +242,7 @@ class TrayApp(QObject):
         except Exception as e:
             # 资源缺失等情况下不阻塞启动；OCR 首次调用时会自动重试初始化
             logger.warning(f"OCR 初始化失败，将在首次使用时重试: {e}")
-        # 本地开放接口 /v1：生命周期绑定应用进程而非窗口——
+        # MCP 服务：生命周期绑定应用进程而非窗口——
         # 托盘/最小化期间照常可用；apiEnable 默认关闭时不启动。
         # 启动失败（端口占用等）不阻塞主程序。
         try:
@@ -287,7 +287,7 @@ def graceful_quit(qapp):
     def worker():
         from scripts.task.context import shutdown_all
         try:
-            # /v1 服务随应用退出停止（先解绑事件信号再清任务上下文，避免
+            # MCP 服务随应用退出停止（先解绑事件信号再清任务上下文，避免
             # 收尾期间的 submitted/finished 触发无谓的租约撤销/事件发射）
             from api.server import stop_server
             stop_server()

@@ -41,5 +41,61 @@ class StartTimeoutTest(unittest.TestCase):
         self.assertTrue(proc.killed)
 
 
+def test_mumu_launch_fallback(monkeypatch):
+    from unittest.mock import Mock
+    from scripts.emulator_manager import manager
+    from scripts.device.fastcap import adb
+
+    mumu = manager.MuMuManager()
+    monkeypatch.setattr(mumu, 'get_manager_path', lambda: None)
+    monkeypatch.setattr(mumu, 'get_adb_port', lambda instance: '127.0.0.1:16416')
+    monkeypatch.setattr(manager, 'safe_run', Mock(return_value=Mock(returncode=0)))
+    monkeypatch.setattr(manager.time, 'sleep', lambda _: None)
+    monkeypatch.setattr(adb, 'ADB', Mock())
+    state = Mock(side_effect=['stopped'] * 5 + ['running'])
+    monkeypatch.setattr(mumu, 'get_app_state', state)
+    assert not mumu.launch_app(1, 'bad; name')
+    state.assert_not_called()
+    assert mumu.launch_app(1, 'com.example.game')
+    adb.ADB.assert_called_once_with('127.0.0.1:16416')
+    adb.ADB.return_value.shell.assert_called_once_with('monkey -p com.example.game -c android.intent.category.LAUNCHER 1')
+    state.side_effect = None
+    state.return_value = 'stopped'
+    assert not mumu.launch_app(1, 'com.example.game')
+    state.return_value = 'running'
+    adb.ADB.reset_mock()
+    assert mumu.launch_app(1, 'com.example.game')
+    adb.ADB.assert_not_called()
+
+
+def test_mumu_global_uses_selected_manager_for_adb(monkeypatch):
+    from unittest.mock import Mock
+    from scripts.emulator_manager import manager
+    from scripts.device.fastcap import adb
+
+    exe = r'C:\Program Files\MuMu Global\MuMuManager.exe'
+    monkeypatch.setattr(manager, '_mumu_manager_path', lambda kind: exe if kind == 'mumu_global' else None)
+    mumu = manager.MuMuManager()
+    monkeypatch.setattr(mumu, 'get_app_state', Mock(side_effect=['stopped'] * 5 + ['running']))
+    monkeypatch.setattr(manager.time, 'sleep', lambda _: None)
+    monkeypatch.setattr(adb, 'ADB', Mock())
+    run = Mock(return_value=subprocess.CompletedProcess([], 0, '{"adb_host":"127.0.0.1","adb_port":17444}'))
+    monkeypatch.setattr(manager, 'safe_run', run)
+    assert mumu.launch_app(1, 'com.example.game')
+    run.assert_called_with([exe, 'adb', '-v', '1'])
+    adb.ADB.assert_called_once_with('127.0.0.1:17444')
+    adb.ADB.return_value.shell.assert_called_once_with('monkey -p com.example.game -c android.intent.category.LAUNCHER 1')
+
+
+def test_servant_count_unknown_and_limit():
+    from types import SimpleNamespace
+    from scripts.detect.detector import XDetectJP
+    from scripts.detect.regions import ScreenKnowledgeMixin
+
+    for detector, marker in [(ScreenKnowledgeMixin, '级'), (XDetectJP, 'L')]:
+        for text, expected in [('', -1), (marker * 2, 2), (marker * 7, 6)]:
+            assert detector.getServantCount(SimpleNamespace(_ocrSingleText=lambda _: text)) == expected
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -1,10 +1,10 @@
 {
   "source": "MoonCancer/scripts/detect/regions.py",
-  "source_sha1": "b5ae39d411a4",
+  "source_sha1": "5ac9151d4562",
   "methods": [
     {
       "name": "findFriend",
-      "line": 125,
+      "line": 128,
       "kind": "partial",
       "returns": "any",
       "params": {
@@ -24,7 +24,7 @@
     },
     {
       "name": "findGrandClass",
-      "line": 152,
+      "line": 155,
       "kind": "template",
       "returns": "bool",
       "params": {
@@ -106,7 +106,7 @@
     },
     {
       "name": "getCurrentAP",
-      "line": 273,
+      "line": 276,
       "kind": "text",
       "returns": "str",
       "params": {
@@ -124,7 +124,7 @@
     },
     {
       "name": "getCurrentEnemyInfo",
-      "line": 213,
+      "line": 216,
       "kind": "partial",
       "returns": "any",
       "params": {
@@ -142,7 +142,7 @@
     },
     {
       "name": "getCurrentServantInfo",
-      "line": 240,
+      "line": 243,
       "kind": "partial",
       "returns": "any",
       "params": {
@@ -222,7 +222,7 @@
     },
     {
       "name": "getLvAndName",
-      "line": 200,
+      "line": 203,
       "kind": "partial",
       "returns": "any",
       "params": {
@@ -235,7 +235,7 @@
     },
     {
       "name": "getOrdealCall",
-      "line": 197,
+      "line": 200,
       "kind": "template",
       "returns": "pos",
       "params": {
@@ -327,7 +327,7 @@
     },
     {
       "name": "getStormCanisters",
-      "line": 120,
+      "line": 123,
       "kind": "composite",
       "returns": "int",
       "params": {
@@ -347,7 +347,7 @@
     },
     {
       "name": "getTeamIndex",
-      "line": 191,
+      "line": 194,
       "kind": "partial",
       "returns": "any",
       "params": {
@@ -360,7 +360,7 @@
     },
     {
       "name": "getTotalStage",
-      "line": 117,
+      "line": 120,
       "kind": "ocr",
       "returns": "int",
       "params": {
@@ -378,7 +378,7 @@
     },
     {
       "name": "getTurn",
-      "line": 114,
+      "line": 117,
       "kind": "ocr",
       "returns": "int",
       "params": {
@@ -472,7 +472,7 @@
     },
     {
       "name": "isAssistReisou",
-      "line": 147,
+      "line": 150,
       "kind": "template",
       "returns": "any",
       "params": {
@@ -722,7 +722,7 @@
     },
     {
       "name": "isDailogue",
-      "line": 156,
+      "line": 159,
       "kind": "template",
       "returns": "pos",
       "params": {
@@ -1033,7 +1033,7 @@
     },
     {
       "name": "isGrandAssist",
-      "line": 123,
+      "line": 126,
       "kind": "template",
       "returns": "pos_list",
       "params": {
@@ -1310,7 +1310,7 @@
     },
     {
       "name": "isNextOne",
-      "line": 183,
+      "line": 186,
       "kind": "template",
       "returns": "pos",
       "params": {
@@ -1350,7 +1350,7 @@
     },
     {
       "name": "isNotFree",
-      "line": 293,
+      "line": 296,
       "kind": "text",
       "returns": "bool",
       "params": {
@@ -1388,7 +1388,7 @@
     },
     {
       "name": "isOption",
-      "line": 179,
+      "line": 182,
       "kind": "template",
       "returns": "pos",
       "params": {
@@ -1448,7 +1448,7 @@
     },
     {
       "name": "isQuestAP",
-      "line": 254,
+      "line": 257,
       "kind": "text",
       "returns": "any",
       "params": {
@@ -1735,7 +1735,7 @@
     },
     {
       "name": "isUseTeapot",
-      "line": 277,
+      "line": 280,
       "kind": "composite",
       "returns": "bool",
       "params": {
@@ -1774,7 +1774,7 @@
     },
     {
       "name": "optionBars",
-      "line": 160,
+      "line": 163,
       "kind": "partial",
       "returns": "any",
       "params": {
@@ -1787,7 +1787,7 @@
     },
     {
       "name": "setTeapot",
-      "line": 286,
+      "line": 289,
       "kind": "composite",
       "returns": "pos_list",
       "params": {

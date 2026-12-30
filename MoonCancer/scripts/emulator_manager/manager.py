@@ -9,6 +9,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple, Union
 
@@ -67,6 +68,20 @@ def _ld_manager_path(version: str = "9") -> str:
     return os.path.join(install_dir, 'ldconsole.exe')
 
 
+def _mumu_adb_address(exe_path, instance_id):
+    if not exe_path:
+        return None
+    instance_id = int(instance_id or 0)
+    if not 0 <= instance_id <= 1536:
+        raise ValueError('INVALID_INPUT')
+    proc = safe_run([exe_path, 'adb', '-v', str(instance_id)])
+    info = json.loads(proc.stdout)
+    try:
+        return f"{info['adb_host']}:{info['adb_port']}"
+    except (KeyError, TypeError):
+        return f"127.0.0.1:{instance_id * 32 + 16384}"
+
+
 def get_simulator_port(simulator_type: str, multi_instance: Union[str, int, None]):
     """按模拟器类型计算 adb 地址"""
     if simulator_type == "bluestacks_nxt":
@@ -88,22 +103,7 @@ def get_simulator_port(simulator_type: str, multi_instance: Union[str, int, None
             raise FileNotFoundError('simulators not founded')
 
     elif simulator_type in ("mumu", "mumu_global"):
-        def get_mumu_adb_info(multi_instance):
-            exe_path = _mumu_manager_path(simulator_type)
-            if exe_path:
-                cmd = f'{exe_path} adb -v {multi_instance}'
-                proc = safe_run(cmd)
-                adb_info = json.loads(proc.stdout)
-                try:
-                    return f"{adb_info['adb_host']}:{adb_info['adb_port']}"
-                except (KeyError, TypeError):
-                    return f"127.0.0.1:{int(multi_instance) * 32 + 16384}"
-        if multi_instance is None:
-            multi_instance = 0
-        if int(multi_instance) <= 1536:
-            return get_mumu_adb_info(multi_instance)
-        else:
-            raise ValueError('INVALID_INPUT')
+        return _mumu_adb_address(_mumu_manager_path(simulator_type), multi_instance)
 
     elif simulator_type == "yeshen":
         if multi_instance is not None and multi_instance != 1:
@@ -330,7 +330,7 @@ class MuMuManager(SimulatorManager):
             return "MuMuVMMHeadless.exe"
 
     def get_adb_port(self, instance_id: int):
-        return self.get_simulator_port('mumu', instance_id)
+        return _mumu_adb_address(self.manager_path or self.get_manager_path(), instance_id)
 
     def is_running(self, instance_id: int):
         try:
@@ -373,6 +373,8 @@ class MuMuManager(SimulatorManager):
         return info.get("state")
 
     def launch_app(self, instance_id: int, packages: str):
+        if not packages or not re.fullmatch(r'[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*', packages):
+            return False
         self.get_manager_path()
         res = self.get_app_state(instance_id, packages)
         if res and 'not_installed' in res:
@@ -380,7 +382,35 @@ class MuMuManager(SimulatorManager):
         proc = safe_run([self.manager_path, "control", "-v", str(instance_id), "app", "launch", "-pkg", packages])
         if proc.returncode != 0:
             return logger.warning(f"运行App失败: {proc.stdout}")
-        return True
+        # MuMu 的 app launch 对个别包（如国服 FGO，launcher activity 为
+        # .EmptyClass）返回 errcode 0 却没真正拉起：短暂轮询后仍非 running
+        # 时改用 adb 兜底，否则上层只会看到"启动成功但游戏未运行"
+        return self._wait_app_running(instance_id, packages) or self._launch_app_by_adb(instance_id, packages)
+
+    def _wait_app_running(self, instance_id, packages):
+        for _ in range(4):
+            time.sleep(0.5)
+            if self.get_app_state(instance_id, packages) == 'running':
+                return True
+        return False
+
+    def _launch_app_by_adb(self, instance_id: int, packages: str) -> bool:
+        """adb monkey 兜底启动。
+
+        不用 MuMuManager 的 adb 子命令：它会把 -c 当作自身参数吞掉（实测
+        `adb -v 0 shell monkey -p <pkg> -c ...` 报 unknown command）；改用
+        fastcap ADB 直连实例端口。ADB 构造即 connect"""
+        try:
+            from scripts.device.fastcap.adb import ADB
+            address = self.get_adb_port(instance_id)
+            if not address:
+                return False
+            ADB(address).shell(
+                f'monkey -p {packages} -c android.intent.category.LAUNCHER 1')
+            return self._wait_app_running(instance_id, packages)
+        except Exception as e:
+            logger.warning(f"adb 启动App失败: {e}")
+            return False
 
 
 @dataclass

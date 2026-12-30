@@ -1,11 +1,8 @@
 # coding: utf-8
 """MoonCancer 进程内能力开放层（AI 接入阶段 1，设计文档 §2/§5）。
 
-工具注册表是唯一事实源：观察/动作/任务能力全部注册于 TOOL_REGISTRY
-（tools.py 导入即完成注册；plans.py 的 config 组与 cheat.py 的 cheat 组
-同表注册），标注 scope 与只读性；内置恢复 agent 进程内
-调用 invoke()，阶段 2 的本地 HTTP 服务（/v1）只是注册表之上的薄适配器——
-HTTP 层直接映射 ApiError.code / .http_status / .to_dict()。
+注册表提供可复用的业务工具。server.py 提供 MCP 工具发现、访问控制和调用，
+confirm.py 负责提交及等待任务线程退出。
 
 导入本包零重依赖（cv2/PySide6/scripts.* 均在各工具函数内延迟导入），
 纯逻辑模块（errors/keys/whitelist/meta）可独立单测。

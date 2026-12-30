@@ -181,7 +181,7 @@ def _tool_plan_get(ctx):
     return plan_detail(ctx.cfg, ctx.name)
 
 
-@tool('plan_update', 'config', False, '部分更新方案字段（白名单+校验；运行中拒写）',
+@tool('plan_update', 'config', False, '持久保存启动命令、连接参数或任务配置，运行中拒写。连接目标变化后需重新连接。',
       side_effect='update_plan')
 def _tool_plan_update(ctx, updates):
     """契约 §3.25 写：updates 为蛇形名字段→新值的 dict（PATCH body 即本参数）。
@@ -198,8 +198,10 @@ def _tool_plan_update(ctx, updates):
     # 持锁；跨配置各持各锁互不阻塞
     with _write_locks[ctx.name]:
         if ctx.is_running:
-            raise ApiError(TASK_RUNNING, f'配置 "{ctx.name}" 任务运行中，配置拒写（先 task/stop 再 PATCH）',
+            raise ApiError(TASK_RUNNING, f'配置 "{ctx.name}" 任务运行中，配置拒写（先 task_stop 再 plan_update）',
                            detail={'cfg': ctx.name})
+        if getattr(ctx, 'device', None) is not None or getattr(ctx, 'ce_pid', None) is not None:
+            ctx.release_if_changed({ATTR_BY_SNAKE[k]: v for k, v in normalized.items()})
         for snake, value in normalized.items():
             ctx.cfg.set(getattr(ctx.cfg, _SPEC_BY_SNAKE[snake].attr), value, save=True)
     if normalized:

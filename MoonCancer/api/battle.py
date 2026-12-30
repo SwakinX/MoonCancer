@@ -91,7 +91,7 @@ def _tool_battle_cast_skill(ctx, slot, target=None, wait=0):
 
 
 @tool('battle_order_change', 'battle', False,
-      '换人（out/in 各 1~6 → 礼装位 T~P，补 Z 确认；HTTP body 的 "in" 映射参数 swap_in）',
+      '换人（out 和 swap_in 各 1~6，自动确认）',
       side_effect='input')
 def _tool_battle_order_change(ctx, out, swap_in, wait=0):
     """契约 §3.15。out/swap_in（HTTP body 'in'——'in' 为 Python 保留字）各

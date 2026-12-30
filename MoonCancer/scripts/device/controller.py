@@ -69,17 +69,14 @@ class Device:
             ctx = resolve_ui_ctx()
         old = ctx.device
         if old is not None:
-            if old.simulatorType == cfg.simulatorType.value and old.available:
+            if (old.simulatorType == cfg.simulatorType.value and old.I.device == cfg.device.value
+                    and old.I.instance_id == cfg.instanceID.value and old.I.startCmdline == cfg.launchCmdline.value
+                    and old.available):
                 # 复用已建立的连接，但配置可能已被修改，刷新快照字段
                 old.I.hydrate(cfg)
                 return old
-            # 模拟器类型变更或连接失效：销毁后重建
-            try:
-                old.I.reset()
-            except Exception:
-                pass
-            if ctx is not None:
-                ctx.device = None
+            # 连接目标变化时清理旧连接及其进程句柄，不停止当前任务。
+            ctx.release_device()
         values = {
             'device': cfg.device.value,
             'launchCmdline': cfg.launchCmdline.value,
@@ -90,8 +87,11 @@ class Device:
         if empty_values:
             logger.warning(f"以下配置值不能为空: {', '.join(empty_values)}")
             return None
-        v = Device(cfg, auto_start=auto_start)
-        ctx.device = v
+        v = None
+        try:
+            v = Device(cfg, auto_start=auto_start, owner=ctx)
+        finally:
+            ctx.finish_connection(v)
         if v._ce is not None and not v._ce.pm:
             return None
         return v
@@ -102,7 +102,7 @@ class Device:
         for ctx in all_contexts():
             ctx.reset_device()
 
-    def __init__(self,cfg,auto_start=True):
+    def __init__(self, cfg, auto_start=True, owner=None):
         """初始化设备实例
 
         auto_start=False 时不自动拉起模拟器（仅等待已运行的实例就绪），
@@ -110,7 +110,7 @@ class Device:
         self.cfg = cfg
         self.simulatorType = cfg.simulatorType.value
         self.key = KEYMAP
-        self.I = self.types.get(self.simulatorType, Android).get_instance(cfg)
+        self.I = self.types.get(self.simulatorType, Android).get_instance(cfg, owner)
         self.isInited = False
         self._ce = None
         self.run_simulator(auto_start)

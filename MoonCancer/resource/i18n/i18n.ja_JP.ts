@@ -19,52 +19,52 @@
       <translation>未生成</translation>
     </message>
     <message>
-      <location filename="../../view/components/api_settingcard.py" line="54" />
+      <location filename="../../view/components/api_settingcard.py" line="61" />
       <source>访问令牌</source>
       <translation>アクセストークン</translation>
     </message>
     <message>
-      <location filename="../../view/components/api_settingcard.py" line="55" />
-      <source>尚未生成访问令牌，先开启上方"启用开放接口"</source>
-      <translation>アクセストークンが未生成です。先に上の「ローカルAPIを有効化」をオンにしてください</translation>
+      <location filename="../../view/components/api_settingcard.py" line="62" />
+      <source>尚未生成访问令牌，先开启上方"启用 MCP 服务"</source>
+      <translation>アクセストークンがまだ生成されていません。先に上の「MCP サービスを有効にする」をオンにしてください</translation>
     </message>
     <message>
-      <location filename="../../view/components/api_settingcard.py" line="62" />
+      <location filename="../../view/components/api_settingcard.py" line="69" />
       <source>已复制</source>
       <translation>コピーしました</translation>
     </message>
     <message>
-      <location filename="../../view/components/api_settingcard.py" line="63" />
+      <location filename="../../view/components/api_settingcard.py" line="70" />
       <source>访问令牌已复制到剪贴板</source>
       <translation>アクセストークンをクリップボードにコピーしました</translation>
     </message>
     <message>
-      <location filename="../../view/components/api_settingcard.py" line="69" />
+      <location filename="../../view/components/api_settingcard.py" line="76" />
       <source>重新生成访问令牌</source>
       <translation>アクセストークンを再生成</translation>
     </message>
     <message>
-      <location filename="../../view/components/api_settingcard.py" line="70" />
+      <location filename="../../view/components/api_settingcard.py" line="77" />
       <source>旧令牌将立即失效，使用旧令牌的客户端需要更换，是否继续？</source>
       <translation>旧トークンは直ちに無効になります。旧トークンを使用しているクライアントは更新が必要です。続行しますか？</translation>
     </message>
     <message>
-      <location filename="../../view/components/api_settingcard.py" line="79" />
+      <location filename="../../view/components/api_settingcard.py" line="86" />
       <source>操作失败</source>
       <translation>操作が失敗しました</translation>
     </message>
     <message>
-      <location filename="../../view/components/api_settingcard.py" line="80" />
+      <location filename="../../view/components/api_settingcard.py" line="87" />
       <source>访问令牌生成失败: {0}</source>
       <translation>アクセストークンの生成に失敗しました: {0}</translation>
     </message>
     <message>
-      <location filename="../../view/components/api_settingcard.py" line="87" />
+      <location filename="../../view/components/api_settingcard.py" line="94" />
       <source>已重新生成</source>
       <translation>再生成しました</translation>
     </message>
     <message>
-      <location filename="../../view/components/api_settingcard.py" line="88" />
+      <location filename="../../view/components/api_settingcard.py" line="95" />
       <source>访问令牌已更新，旧令牌已立即失效</source>
       <translation>アクセストークンを更新しました。旧トークンは直ちに無効です</translation>
     </message>
@@ -123,12 +123,12 @@
   <context>
     <name>BannerWidget</name>
     <message>
-      <location filename="../../view/home_interface.py" line="455" />
+      <location filename="../../view/home_interface.py" line="504" />
       <source>会赢的!</source>
       <translation>勝てる！</translation>
     </message>
     <message>
-      <location filename="../../view/home_interface.py" line="456" />
+      <location filename="../../view/home_interface.py" line="505" />
       <source>战胜人理，夺回人类未来前的胜利宣言！</source>
       <translation>人理を勝ち取り、人類の未来を取り戻す前の勝利宣言！</translation>
     </message>
@@ -142,7 +142,7 @@
     </message>
     <message>
       <location filename="../../view/home_interface.py" line="174" />
-      <location filename="../../view/home_interface.py" line="345" />
+      <location filename="../../view/home_interface.py" line="394" />
       <source>无任务</source>
       <translation>タスクなし</translation>
     </message>
@@ -217,47 +217,47 @@
       <translation>デイリータスクタイプとクエストを選択、タスクなし=実行なし</translation>
     </message>
     <message>
-      <location filename="../../view/home_interface.py" line="312" />
+      <location filename="../../view/home_interface.py" line="326" />
       <source>免费池</source>
       <translation>無料ガチャ</translation>
     </message>
     <message>
-      <location filename="../../view/home_interface.py" line="313" />
+      <location filename="../../view/home_interface.py" line="327" />
       <source>茶壶</source>
       <translation>茶壺</translation>
     </message>
     <message>
-      <location filename="../../view/home_interface.py" line="313" />
+      <location filename="../../view/home_interface.py" line="327" />
       <source>清体力</source>
       <translation>AP消化</translation>
     </message>
     <message>
-      <location filename="../../view/home_interface.py" line="314" />
+      <location filename="../../view/home_interface.py" line="328" />
       <source>次</source>
       <translation>回</translation>
     </message>
     <message>
-      <location filename="../../view/home_interface.py" line="348" />
+      <location filename="../../view/home_interface.py" line="397" />
       <source>时长</source>
       <translation>時間</translation>
     </message>
     <message>
-      <location filename="../../view/home_interface.py" line="348" />
+      <location filename="../../view/home_interface.py" line="397" />
       <source>战斗</source>
       <translation>戦闘</translation>
     </message>
     <message>
-      <location filename="../../view/home_interface.py" line="348" />
+      <location filename="../../view/home_interface.py" line="397" />
       <source>掉落</source>
       <translation>ドロップ</translation>
     </message>
     <message>
-      <location filename="../../view/home_interface.py" line="376" />
+      <location filename="../../view/home_interface.py" line="425" />
       <source>警告</source>
       <translation>警告</translation>
     </message>
     <message>
-      <location filename="../../view/home_interface.py" line="376" />
+      <location filename="../../view/home_interface.py" line="425" />
       <source>确认使用肾结石补充体力？？？</source>
       <translation>聖晶石でAPを回復することを確認しますか？？？</translation>
     </message>
@@ -265,12 +265,12 @@
   <context>
     <name>BattleSetsSettingCard</name>
     <message>
-      <location filename="../../view/home_interface.py" line="122" />
+      <location filename="../../view/home_interface.py" line="120" />
       <source>选择苹果</source>
       <translation>アップルを選択</translation>
     </message>
     <message>
-      <location filename="../../view/home_interface.py" line="129" />
+      <location filename="../../view/home_interface.py" line="127" />
       <source>选择礼装</source>
       <translation>概念礼装を選択</translation>
     </message>
@@ -338,52 +338,52 @@
   <context>
     <name>HomeInterface</name>
     <message>
-      <location filename="../../view/home_interface.py" line="564" />
+      <location filename="../../view/home_interface.py" line="613" />
       <source>日常任务</source>
       <translation>デイリータスク</translation>
     </message>
     <message>
-      <location filename="../../view/home_interface.py" line="565" />
+      <location filename="../../view/home_interface.py" line="614" />
       <source>根据设定完成每日任务</source>
       <translation>設定に従ってデイリータスクを完了</translation>
     </message>
     <message>
-      <location filename="../../view/home_interface.py" line="571" />
+      <location filename="../../view/home_interface.py" line="620" />
       <source>开始战斗</source>
       <translation>戦闘開始</translation>
     </message>
     <message>
-      <location filename="../../view/home_interface.py" line="572" />
+      <location filename="../../view/home_interface.py" line="621" />
       <source>根据设定重复刷本</source>
       <translation>設定に従って周回を繰り返す</translation>
     </message>
     <message>
-      <location filename="../../view/home_interface.py" line="578" />
+      <location filename="../../view/home_interface.py" line="627" />
       <source>过主线</source>
       <translation>メインストーリー</translation>
     </message>
     <message>
-      <location filename="../../view/home_interface.py" line="579" />
+      <location filename="../../view/home_interface.py" line="628" />
       <source>自动过主线或者类主线</source>
       <translation>自動メインストーリー進行</translation>
     </message>
     <message>
-      <location filename="../../view/home_interface.py" line="585" />
+      <location filename="../../view/home_interface.py" line="634" />
       <source>清理Free</source>
       <translation>フリークエストをクリア</translation>
     </message>
     <message>
-      <location filename="../../view/home_interface.py" line="586" />
+      <location filename="../../view/home_interface.py" line="635" />
       <source>自动清理free本</source>
       <translation>自動フリークエストクリア</translation>
     </message>
     <message>
-      <location filename="../../view/home_interface.py" line="592" />
+      <location filename="../../view/home_interface.py" line="641" />
       <source>首通关卡</source>
       <translation>初回クリアクエスト</translation>
     </message>
     <message>
-      <location filename="../../view/home_interface.py" line="593" />
+      <location filename="../../view/home_interface.py" line="642" />
       <source>获取当前列表首通奖励</source>
       <translation>現在のリストから初回クリア報酬を取得</translation>
     </message>
@@ -520,115 +520,72 @@
   <context>
     <name>MessageBoxAbout</name>
     <message>
-      <source>赞助与支持</source>
-      <translation>スポンサー・支援</translation>
-    </message>
-    <message>
-      <source>前往博客了解</source>
-      <translation>ブログで詳しく見る</translation>
-    </message>
-    <message>
-      <location filename="../../view/components/messagebox_custom.py" line="123" />
+      <location filename="../../view/components/messagebox_custom.py" line="134" />
       <source>总体说明</source>
       <translation>概要</translation>
     </message>
     <message>
-      <location filename="../../view/components/messagebox_custom.py" line="124" />
+      <location filename="../../view/components/messagebox_custom.py" line="135" />
       <source>Moon界面说明</source>
       <translation>Moonインターフェース説明</translation>
     </message>
     <message>
-      <location filename="../../view/components/messagebox_custom.py" line="125" />
+      <location filename="../../view/components/messagebox_custom.py" line="136" />
       <source>Cancer界面说明</source>
       <translation>Cancerインターフェース説明</translation>
     </message>
     <message>
-      <location filename="../../view/components/messagebox_custom.py" line="126" />
+      <location filename="../../view/components/messagebox_custom.py" line="137" />
       <source>Alter界面说明</source>
       <translation>Alterインターフェース説明</translation>
     </message>
     <message>
-      <location filename="../../view/components/messagebox_custom.py" line="127" />
+      <location filename="../../view/components/messagebox_custom.py" line="138" />
       <source>Eisyou界面说明</source>
       <translation>Eisyouインターフェース説明</translation>
     </message>
     <message>
-      <location filename="../../view/components/messagebox_custom.py" line="128" />
+      <location filename="../../view/components/messagebox_custom.py" line="139" />
       <source>当前版本</source>
       <translation>現在のバージョン</translation>
     </message>
     <message>
-      <location filename="../../view/components/messagebox_custom.py" line="129" />
+      <location filename="../../view/components/messagebox_custom.py" line="140" />
       <source>作者</source>
       <translation>作者</translation>
     </message>
     <message>
-      <location filename="../../view/components/messagebox_custom.py" line="130" />
+      <location filename="../../view/components/messagebox_custom.py" line="141" />
       <source>问题反馈</source>
       <translation>不具合報告</translation>
     </message>
     <message>
-      <location filename="../../view/components/messagebox_custom.py" line="131" />
+      <location filename="../../view/components/messagebox_custom.py" line="142" />
       <source>提交 Issue</source>
       <translation>Issue を送信</translation>
     </message>
     <message>
-      <location filename="../../view/components/messagebox_custom.py" line="132" />
-      <source>这是我的</source>
-      <translation>これは私のです</translation>
+      <location filename="../../view/components/messagebox_custom.py" line="143" />
+      <source>赞助与支持</source>
+      <translation>スポンサー・支援</translation>
     </message>
     <message>
-      <location filename="../../view/components/messagebox_custom.py" line="133" />
-      <source>支付宝</source>
-      <translation>Alipay</translation>
+      <location filename="../../view/components/messagebox_custom.py" line="144" />
+      <source>前往赞助页面</source>
+      <translation>スポンサーページへ</translation>
     </message>
     <message>
-      <location filename="../../view/components/messagebox_custom.py" line="134" />
-      <source>微信</source>
-      <translation>WeChat</translation>
-    </message>
-    <message>
-      <location filename="../../view/components/messagebox_custom.py" line="135" />
-      <source>收款码，觉得有帮助</source>
-      <translation>お支払いコード、役に立ったら</translation>
-    </message>
-    <message>
-      <location filename="../../view/components/messagebox_custom.py" line="136" />
-      <source>请给我打点买菜钱</source>
-      <translation>コーヒーをおごってください</translation>
-    </message>
-    <message>
-      <location filename="../../view/components/messagebox_custom.py" line="137" />
-      <source>B站大会员每月</source>
-      <translation>Bilibili VIP月額</translation>
-    </message>
-    <message>
-      <location filename="../../view/components/messagebox_custom.py" line="138" />
-      <source>领</source>
-      <translation>受け取る</translation>
-    </message>
-    <message>
-      <location filename="../../view/components/messagebox_custom.py" line="139" />
-      <source>5B币券</source>
-      <translation>5Bコイン券</translation>
-    </message>
-    <message>
-      <location filename="../../view/components/messagebox_custom.py" line="140" />
-      <source>充电</source>
-      <translation>サポート</translation>
-    </message>
-    <message>
-      <location filename="../../view/components/messagebox_custom.py" line="159" />
+      <location filename="../../view/components/messagebox_custom.py" line="160" />
       <source>关于</source>
       <translation>について</translation>
     </message>
     <message>
-      <location filename="../../view/components/messagebox_custom.py" line="164" />
+      <location filename="../../view/components/messagebox_custom.py" line="165" />
       <source>确定</source>
       <translation>OK</translation>
     </message>
     <message>
-      <location filename="../../view/components/messagebox_custom.py" line="165" />
+      <location filename="../../view/components/messagebox_custom.py" line="166" />
       <source>截图测试</source>
       <translation>スクリーンショットテスト用</translation>
     </message>
@@ -649,18 +606,18 @@
   <context>
     <name>MessageBoxEditButton</name>
     <message>
-      <location filename="../../view/components/messagebox_custom.py" line="193" />
+      <location filename="../../view/components/messagebox_custom.py" line="194" />
       <source>确认</source>
       <translation>確認</translation>
     </message>
     <message>
-      <location filename="../../view/components/messagebox_custom.py" line="195" />
+      <location filename="../../view/components/messagebox_custom.py" line="196" />
       <source>取消</source>
       <translation>キャンセル</translation>
     </message>
     <message>
-      <location filename="../../view/components/messagebox_custom.py" line="202" />
-      <location filename="../../view/components/messagebox_custom.py" line="215" />
+      <location filename="../../view/components/messagebox_custom.py" line="203" />
+      <location filename="../../view/components/messagebox_custom.py" line="216" />
       <source>选择</source>
       <translation>選択</translation>
     </message>
@@ -673,12 +630,12 @@
       <translation>更新</translation>
     </message>
     <message>
-      <location filename="../../view/components/messagebox_custom.py" line="115" />
+      <location filename="../../view/components/messagebox_custom.py" line="126" />
       <source>确定</source>
       <translation>OK</translation>
     </message>
     <message>
-      <location filename="../../view/components/messagebox_custom.py" line="116" />
+      <location filename="../../view/components/messagebox_custom.py" line="127" />
       <source>取消</source>
       <translation>キャンセル</translation>
     </message>
@@ -700,7 +657,7 @@
     <name>ProcessSelectDialog</name>
     <message>
       <location filename="../../view/components/process_select_dialog.py" line="32" />
-      <location filename="../../view/components/process_select_dialog.py" line="97" />
+      <location filename="../../view/components/process_select_dialog.py" line="101" />
       <source>检测到多个模拟器进程，请选择要附加的进程</source>
       <translation>複数のエミュレータプロセスが検出されました。アタッチするプロセスを選択してください</translation>
     </message>
@@ -733,23 +690,23 @@
   <context>
     <name>ProgressBar</name>
     <message>
-      <location filename="../../view/components/task_progress_bar.py" line="61" />
-      <location filename="../../view/components/task_progress_bar.py" line="206" />
+      <location filename="../../view/components/task_progress_bar.py" line="58" />
+      <location filename="../../view/components/task_progress_bar.py" line="203" />
       <source>暂停</source>
       <translation>一時停止</translation>
     </message>
     <message>
-      <location filename="../../view/components/task_progress_bar.py" line="65" />
+      <location filename="../../view/components/task_progress_bar.py" line="62" />
       <source>结束</source>
       <translation>終了</translation>
     </message>
     <message>
-      <location filename="../../view/components/task_progress_bar.py" line="182" />
+      <location filename="../../view/components/task_progress_bar.py" line="179" />
       <source>脚本暂停</source>
       <translation>スクリプト一時停止</translation>
     </message>
     <message>
-      <location filename="../../view/components/task_progress_bar.py" line="203" />
+      <location filename="../../view/components/task_progress_bar.py" line="200" />
       <source>继续</source>
       <translation>続ける</translation>
     </message>
@@ -757,403 +714,438 @@
   <context>
     <name>SettingInterface</name>
     <message>
-      <location filename="../../view/setting_interface.py" line="41" />
-      <location filename="../../view/setting_interface.py" line="58" />
+      <location filename="../../view/setting_interface.py" line="55" />
+      <location filename="../../view/setting_interface.py" line="72" />
       <source>设置</source>
       <translation>設定</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="44" />
+      <location filename="../../view/setting_interface.py" line="58" />
       <source>连接设置</source>
       <translation>接続設定</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="48" />
+      <location filename="../../view/setting_interface.py" line="62" />
       <source>模拟器设备</source>
       <translation>エミュレータデバイス</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="50" />
+      <location filename="../../view/setting_interface.py" line="64" />
       <source>搜索</source>
       <translation>検索</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="56" />
+      <location filename="../../view/setting_interface.py" line="70" />
       <source>服务器和包名</source>
       <translation>サーバーとパッケージ名</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="62" />
+      <location filename="../../view/setting_interface.py" line="76" />
       <source>选择</source>
       <translation>選択</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="64" />
+      <location filename="../../view/setting_interface.py" line="78" />
       <source>模拟器位置</source>
       <translation>エミュレータの位置</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="69" />
+      <location filename="../../view/setting_interface.py" line="83" />
       <source>修改</source>
       <translation>変更</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="71" />
+      <location filename="../../view/setting_interface.py" line="85" />
       <source>模拟器虚拟机进程名称</source>
       <translation>エミュレータVMプロセス名</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="78" />
+      <location filename="../../view/setting_interface.py" line="92" />
       <source>推理引擎</source>
       <translation>推論エンジン</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="79" />
+      <location filename="../../view/setting_interface.py" line="93" />
       <source>设置OCR推理引擎，onnxruntime内存占用少，openvino速度快占用内存多</source>
       <translation>OCR推論エンジンを設定、onnxruntimeはメモリ使用が少なく、openvinoは高速だがメモリ使用が多い</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="86" />
+      <location filename="../../view/setting_interface.py" line="100" />
       <source>连接等待时间（秒）</source>
       <translation>接続待ち時間（秒）</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="87" />
+      <location filename="../../view/setting_interface.py" line="101" />
       <source>模拟器启动速度慢时可增加等待时间</source>
       <translation>エミュレータの起動が遅い場合は待ち時間を増やすことができます</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="92" />
+      <location filename="../../view/setting_interface.py" line="106" />
       <source>个性化</source>
       <translation>カスタマイズ</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="96" />
+      <location filename="../../view/setting_interface.py" line="110" />
       <source>开机自启</source>
       <translation>起動時に自動実行</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="97" />
+      <location filename="../../view/setting_interface.py" line="111" />
       <source>应用随系统启动自动运行，展开可配置启动任务</source>
       <translation>アプリはシステム起動時に自動実行されます。展開すると起動タスクを設定できます</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="104" />
+      <location filename="../../view/setting_interface.py" line="118" />
       <source>记住窗口位置</source>
       <translation>ウィンドウ位置を記憶</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="105" />
+      <location filename="../../view/setting_interface.py" line="119" />
       <source>启动时恢复上次关闭时的窗口位置</source>
       <translation>前回終了時のウィンドウ位置を復元</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="111" />
+      <location filename="../../view/setting_interface.py" line="125" />
       <source>云母效果</source>
       <translation>マイカ効果</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="112" />
+      <location filename="../../view/setting_interface.py" line="126" />
       <source>窗口和表面显示半透明</source>
       <translation>ウィンドウとサーフェスを半透明で表示</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="118" />
+      <location filename="../../view/setting_interface.py" line="132" />
       <source>关闭时最小化到托盘</source>
       <translation>閉じるとトレイに最小化</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="119" />
+      <location filename="../../view/setting_interface.py" line="133" />
       <source>关闭窗口后隐藏到托盘继续运行；关闭后点关闭按钮将直接退出</source>
       <translation>閉じるとトレイに隠れて動作を続けます。再度閉じるボタンを押すと終了します</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="126" />
+      <location filename="../../view/setting_interface.py" line="140" />
       <source>应用主题</source>
       <translation>アプリテーマ</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="127" />
+      <location filename="../../view/setting_interface.py" line="141" />
       <source>设置应用主题</source>
       <translation>アプリテーマを設定</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="129" />
+      <location filename="../../view/setting_interface.py" line="143" />
       <source>浅色</source>
       <translation>ライト</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="129" />
+      <location filename="../../view/setting_interface.py" line="143" />
       <source>深色</source>
       <translation>ダーク</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="130" />
-      <location filename="../../view/setting_interface.py" line="148" />
-      <location filename="../../view/setting_interface.py" line="157" />
+      <location filename="../../view/setting_interface.py" line="144" />
+      <location filename="../../view/setting_interface.py" line="162" />
+      <location filename="../../view/setting_interface.py" line="171" />
       <source>使用系统设置</source>
       <translation>システム設定を使用</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="137" />
+      <location filename="../../view/setting_interface.py" line="151" />
       <source>主题色</source>
       <translation>テーマカラー</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="138" />
+      <location filename="../../view/setting_interface.py" line="152" />
       <source>设置应用主题色</source>
       <translation>アプリテーマカラーを設定</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="144" />
+      <location filename="../../view/setting_interface.py" line="158" />
       <source>界面缩放</source>
       <translation>インターフェーススケール</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="145" />
+      <location filename="../../view/setting_interface.py" line="159" />
       <source>设置界面缩放</source>
       <translation>インターフェーススケールを設定</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="155" />
+      <location filename="../../view/setting_interface.py" line="169" />
       <source>语言</source>
       <translation>言語</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="156" />
+      <location filename="../../view/setting_interface.py" line="170" />
       <source>设置界面语言</source>
       <translation>インターフェース言語を設定</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="162" />
+      <location filename="../../view/setting_interface.py" line="176" />
       <source>软件更新</source>
       <translation>ソフトウェア更新</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="165" />
+      <location filename="../../view/setting_interface.py" line="179" />
       <source>应用启动时检查更新</source>
       <translation>アプリ起動時に更新を確認</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="166" />
+      <location filename="../../view/setting_interface.py" line="180" />
       <source>检查新版本，发现新功能和修复问题</source>
       <translation>新バージョンを確認、新機能を発見し問題を修正</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="172" />
+      <location filename="../../view/setting_interface.py" line="186" />
       <source>调试日志</source>
       <translation>デバッグログ</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="173" />
+      <location filename="../../view/setting_interface.py" line="187" />
       <source>在主页终端实时显示全部检测调用及其调用方位置（文件日志始终完整记录，立即生效）</source>
       <translation>ホームターミナルに全検出呼び出しと呼び出し元をリアルタイム表示（ファイルログは常に完全記録、即時適用）</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="179" />
-      <location filename="../../view/setting_interface.py" line="478" />
-      <source>开放接口</source>
-      <translation>ローカルAPI</translation>
+      <location filename="../../view/setting_interface.py" line="193" />
+      <location filename="../../view/setting_interface.py" line="539" />
+      <source>MCP 服务</source>
+      <translation>MCP サービス</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="182" />
-      <source>启用开放接口</source>
-      <translation>ローカルAPIを有効化</translation>
+      <location filename="../../view/setting_interface.py" line="196" />
+      <source>启用 MCP 服务</source>
+      <translation>MCP サービスを有効にする</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="183" />
-      <source>默认关闭；开启后本机 127.0.0.1 可经 /v1 访问，token 见下方</source>
-      <translation>既定ではオフ。オンにするとこのマシンの 127.0.0.1 から /v1 経由でアクセスできます。トークンは下記を参照</translation>
+      <location filename="../../view/setting_interface.py" line="197" />
+      <source>默认仅限本机，免令牌。客户端可修改模拟器启动命令和连接参数</source>
+      <translation>デフォルトではローカルホストのみで、トークン不要です。クライアントはエミュレータの起動コマンドと接続パラメータを変更できます</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="190" />
-      <source>端口</source>
-      <translation>ポート</translation>
+      <location filename="../../view/setting_interface.py" line="203" />
+      <source>允许局域网访问</source>
+      <translation>LAN アクセスを許可</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="191" />
-      <source>服务监听端口，修改后需重启应用生效</source>
-      <translation>サービスの待ち受けポート。変更後はアプリの再起動で有効になります</translation>
+      <location filename="../../view/setting_interface.py" line="204" />
+      <source>开启后所有客户端均须提供令牌。HTTP 明文传输，仅在可信网络开启</source>
+      <translation>有効にするとすべてのクライアントがトークンを提供する必要があります。HTTP は平文で送信されるため、信頼できるネットワークでのみ有効にしてください</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="199" />
+      <location filename="../../view/setting_interface.py" line="211" />
+      <source>服务地址与端口</source>
+      <translation>サービスアドレスとポート</translation>
+    </message>
+    <message>
+      <location filename="../../view/setting_interface.py" line="212" />
+      <source>修改端口后重启 MCP 服务生效</source>
+      <translation>ポート変更後、MCP サービスを再起動すると有効になります</translation>
+    </message>
+    <message>
+      <location filename="../../view/setting_interface.py" line="217" />
+      <source>复制地址</source>
+      <translation>アドレスをコピー</translation>
+    </message>
+    <message>
+      <location filename="../../view/setting_interface.py" line="224" />
       <source>介入后空闲自动恢复（分钟）</source>
       <translation>介入後のアイドル自動再開（分）</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="200" />
-      <source>task/pause 介入暂停任务后，该时长内无 API 请求则自动恢复运行（0 = 关闭）</source>
-      <translation>task/pause でタスクを一時停止した後、この時間内に API リクエストがないと自動的に再開します（0 = 無効）</translation>
+      <location filename="../../view/setting_interface.py" line="225" />
+      <source>task_pause 介入暂停任务后，该时长内无 API 请求则自动恢复运行（0 = 关闭）</source>
+      <translation>task_pause が介入してタスクを一時停止した後、この時間内に API リクエストがなければ自動的に再開します（0 = 無効）</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="223" />
-      <source>访问令牌</source>
-      <translation>アクセストークン</translation>
+      <location filename="../../view/setting_interface.py" line="232" />
+      <source>局域网访问令牌</source>
+      <translation>LAN アクセストークン</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="227" />
-      <location filename="../../view/setting_interface.py" line="247" />
+      <location filename="../../view/setting_interface.py" line="236" />
+      <location filename="../../view/setting_interface.py" line="256" />
       <source>关于</source>
       <translation>について</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="230" />
+      <location filename="../../view/setting_interface.py" line="239" />
       <source>打开帮助页面</source>
       <translation>ヘルプページを開く</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="232" />
+      <location filename="../../view/setting_interface.py" line="241" />
       <source>帮助</source>
       <translation>ヘルプ</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="234" />
+      <location filename="../../view/setting_interface.py" line="243" />
       <source>发现新功能并学习有关MoonCancer的使用技巧</source>
       <translation>新機能を発見し、MoonCancerの使い方を学ぶ</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="238" />
-      <location filename="../../view/setting_interface.py" line="240" />
+      <location filename="../../view/setting_interface.py" line="247" />
+      <location filename="../../view/setting_interface.py" line="249" />
       <source>提供反馈</source>
       <translation>フィードバックを提供</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="241" />
+      <location filename="../../view/setting_interface.py" line="250" />
       <source>提供反馈帮助我们改进MoonCancer</source>
       <translation>MoonCancerの改善に役立つフィードバックを提供してください</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="245" />
+      <location filename="../../view/setting_interface.py" line="254" />
       <source>检查更新</source>
       <translation>更新を確認</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="248" />
+      <location filename="../../view/setting_interface.py" line="257" />
       <source>版权所有</source>
       <translation>All Rights Reserved</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="249" />
+      <location filename="../../view/setting_interface.py" line="258" />
       <source>当前版本</source>
       <translation>現在のバージョン</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="315" />
+      <location filename="../../view/setting_interface.py" line="323" />
       <source>更新成功</source>
       <translation>更新成功</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="316" />
+      <location filename="../../view/setting_interface.py" line="324" />
       <source>配置将在应用重启后生效</source>
       <translation>設定はアプリ再起動後に有効になります</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="323" />
+      <location filename="../../view/setting_interface.py" line="331" />
       <source>处理中</source>
       <translation>処理中</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="330" />
+      <location filename="../../view/setting_interface.py" line="338" />
       <source>正在扫描模拟器设备，请稍候…</source>
       <translation>エミュレータデバイスをスキャン中…お待ちください</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="335" />
+      <location filename="../../view/setting_interface.py" line="343" />
       <source>扫描设备失败: {0}</source>
       <translation>デバイススキャン失敗: {0}</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="358" />
+      <location filename="../../view/setting_interface.py" line="366" />
       <source>未找到设备,使用默认值</source>
       <translation>デバイスが見つかりません、デフォルト値を使用</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="363" />
+      <location filename="../../view/setting_interface.py" line="371" />
       <source>选择设备</source>
       <translation>デバイスを選択</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="371" />
+      <location filename="../../view/setting_interface.py" line="379" />
       <source>该设备已被配置 "{0}" 占用</source>
       <translation>このデバイスは設定 "{0}" によって使用中です</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="439" />
+      <location filename="../../view/setting_interface.py" line="447" />
       <source>正在搜索包名，请稍候…</source>
       <translation>パッケージ名を検索中…お待ちください</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="453" />
+      <location filename="../../view/setting_interface.py" line="461" />
       <source>模拟器未运行, 使用默认配置</source>
       <translation>エミュレータが起動していません、デフォルト設定を使用</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="455" />
+      <location filename="../../view/setting_interface.py" line="463" />
       <source>未找到包名, 使用默认配置</source>
       <translation>パッケージ名が見つかりません、デフォルト設定を使用</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="458" />
+      <location filename="../../view/setting_interface.py" line="466" />
       <source>选择或修改包名</source>
       <translation>パッケージ名を選択または変更</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="479" />
-      <source>服务启动失败（端口被占用？），可关闭开关后重试: {0}</source>
-      <translation>サービスの起動に失敗しました（ポート使用中？）。スイッチをオフにして再試行してください: {0}</translation>
+      <location filename="../../view/setting_interface.py" line="481" />
+      <source>点击复制地址选择网卡</source>
+      <translation>「アドレスをコピー」をクリックしてネットワークインターフェースを選択</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="488" />
+      <location filename="../../view/setting_interface.py" line="483" />
+      <source>未检测到局域网 IPv4 地址</source>
+      <translation>LAN の IPv4 アドレスが検出されませんでした</translation>
+    </message>
+    <message>
+      <location filename="../../view/setting_interface.py" line="485" />
+      <source>（新端口重启服务后生效）</source>
+      <translation>（新しいポートでサービスを再起動すると有効になります）</translation>
+    </message>
+    <message>
+      <location filename="../../view/setting_interface.py" line="492" />
+      <source>已复制地址</source>
+      <translation>アドレスをコピーしました</translation>
+    </message>
+    <message>
+      <location filename="../../view/setting_interface.py" line="528" />
+      <source>正在切换 MCP 服务，请稍候…</source>
+      <translation>MCP サービスを切り替えています。しばらくお待ちください…</translation>
+    </message>
+    <message>
+      <location filename="../../view/setting_interface.py" line="540" />
+      <source>服务切换失败，请稍后重试: {0}</source>
+      <translation>サービスの切り替えに失敗しました。後でもう一度お試しください: {0}</translation>
+    </message>
+    <message>
+      <location filename="../../view/setting_interface.py" line="549" />
       <source>已开启</source>
       <translation>オンにしました</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="489" />
-      <source>本机 127.0.0.1:{0} 经 /v1 访问，token 见下方</source>
-      <translation>このマシンの 127.0.0.1:{0} から /v1 経由でアクセスできます。トークンは下記を参照</translation>
-    </message>
-    <message>
-      <location filename="../../view/setting_interface.py" line="495" />
+      <location filename="../../view/setting_interface.py" line="556" />
       <source>已关闭</source>
       <translation>オフにしました</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="496" />
-      <source>开放接口已停止</source>
-      <translation>ローカルAPIを停止しました</translation>
+      <location filename="../../view/setting_interface.py" line="557" />
+      <source>MCP 服务已停止</source>
+      <translation>MCP サービスが停止しました</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="508" />
+      <location filename="../../view/setting_interface.py" line="569" />
       <source>已启用</source>
       <translation>有効</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="509" />
+      <location filename="../../view/setting_interface.py" line="570" />
       <source>应用将随系统启动自动运行</source>
       <translation>アプリはシステム起動時に自動実行されます</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="515" />
+      <location filename="../../view/setting_interface.py" line="576" />
       <source>已禁用</source>
       <translation>無効</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="516" />
+      <location filename="../../view/setting_interface.py" line="577" />
       <source>应用不会随系统启动自动运行</source>
       <translation>アプリはシステム起動時に自動実行されません</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="522" />
+      <location filename="../../view/setting_interface.py" line="583" />
       <source>操作失败</source>
       <translation>操作が失敗しました</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="523" />
+      <location filename="../../view/setting_interface.py" line="584" />
       <source>无法修改开机自启设置</source>
       <translation>自動実行設定を変更できません</translation>
     </message>
     <message>
-      <location filename="../../view/setting_interface.py" line="536" />
+      <location filename="../../view/setting_interface.py" line="597" />
       <source>正在切换推理引擎，请稍候…</source>
       <translation>推論エンジンを切り替え中…お待ちください</translation>
     </message>
@@ -1323,159 +1315,156 @@
       <translation>デバイス未初期化（TaskService が init を行うべきです）</translation>
     </message>
     <message>
-      <location filename="../../scripts/task/manager.py" line="394" />
+      <location filename="../../scripts/task/manager.py" line="393" />
+      <source>风暴罐为0，日常任务终止</source>
+      <translation>ストームポットが 0 のため、デイリータスクを終了しました</translation>
+    </message>
+    <message>
+      <location filename="../../scripts/task/manager.py" line="397" />
+      <location filename="../../scripts/task/manager.py" line="401" />
       <source>每日任务完成</source>
       <translation>デイリータスク完了</translation>
     </message>
     <message>
-      <location filename="../../scripts/task/manager.py" line="394" />
-      <location filename="../../scripts/task/manager.py" line="400" />
-      <location filename="../../scripts/task/manager.py" line="403" />
-      <location filename="../../scripts/task/manager.py" line="406" />
-      <location filename="../../scripts/task/manager.py" line="409" />
+      <location filename="../../scripts/task/manager.py" line="401" />
+      <location filename="../../scripts/task/manager.py" line="407" />
+      <location filename="../../scripts/task/manager.py" line="410" />
+      <location filename="../../scripts/task/manager.py" line="413" />
+      <location filename="../../scripts/task/manager.py" line="416" />
       <source>任务终止</source>
       <translation>タスク終了</translation>
     </message>
     <message>
-      <location filename="../../scripts/task/manager.py" line="394" />
+      <location filename="../../scripts/task/manager.py" line="401" />
       <source>每日任务失败</source>
       <translation>デイリータスク失敗</translation>
     </message>
     <message>
-      <location filename="../../scripts/task/manager.py" line="397" />
+      <location filename="../../scripts/task/manager.py" line="404" />
       <source>无日常任务</source>
       <translation>デイリータスクなし</translation>
     </message>
     <message>
-      <location filename="../../scripts/task/manager.py" line="400" />
+      <location filename="../../scripts/task/manager.py" line="407" />
       <source>战斗完成</source>
       <translation>戦闘完了</translation>
     </message>
     <message>
-      <location filename="../../scripts/task/manager.py" line="400" />
+      <location filename="../../scripts/task/manager.py" line="407" />
       <source>战斗失败</source>
       <translation>戦闘失敗</translation>
     </message>
     <message>
-      <location filename="../../scripts/task/manager.py" line="403" />
+      <location filename="../../scripts/task/manager.py" line="410" />
       <source>主线任务完成</source>
       <translation>メインストーリークエスト完了</translation>
     </message>
     <message>
-      <location filename="../../scripts/task/manager.py" line="403" />
+      <location filename="../../scripts/task/manager.py" line="410" />
       <source>主线任务失败</source>
       <translation>メインストーリークエスト失敗</translation>
     </message>
     <message>
-      <location filename="../../scripts/task/manager.py" line="406" />
+      <location filename="../../scripts/task/manager.py" line="413" />
       <source>自由本完成</source>
       <translation>フリークエスト完了</translation>
     </message>
     <message>
-      <location filename="../../scripts/task/manager.py" line="406" />
+      <location filename="../../scripts/task/manager.py" line="413" />
       <source>自由本失败</source>
       <translation>フリークエスト失敗</translation>
     </message>
     <message>
-      <location filename="../../scripts/task/manager.py" line="409" />
+      <location filename="../../scripts/task/manager.py" line="416" />
       <source>首通完成</source>
       <translation>初回クリア完了</translation>
     </message>
     <message>
-      <location filename="../../scripts/task/manager.py" line="409" />
+      <location filename="../../scripts/task/manager.py" line="416" />
       <source>首通失败</source>
       <translation>初回クリア失敗</translation>
     </message>
     <message>
-      <location filename="../../scripts/task/manager.py" line="412" />
+      <location filename="../../scripts/task/manager.py" line="419" />
       <source>FGO启动完成</source>
       <translation>FGO起動完了</translation>
     </message>
     <message>
-      <location filename="../../scripts/task/manager.py" line="412" />
+      <location filename="../../scripts/task/manager.py" line="419" />
       <source>FGO启动失败</source>
       <translation>FGO起動失敗</translation>
     </message>
     <message>
-      <location filename="../../scripts/task/manager.py" line="414" />
-      <source>未知任务: {task}</source>
-      <translation>不明タスク: {task}</translation>
+      <location filename="../../scripts/task/manager.py" line="426" />
+      <location filename="../../scripts/task/manager.py" line="431" />
+      <source>种苹果失败</source>
+      <translation>りんご植え失敗</translation>
     </message>
     <message>
-      <location filename="../../scripts/task/manager.py" line="475" />
-      <source>等待中 - 剩余 {mins}分{secs}秒</source>
-      <translation>待機中 - 残り {mins}分{secs}秒</translation>
-    </message>
-    <message>
-      <location filename="../../scripts/task/manager.py" line="415" />
+      <location filename="../../scripts/task/manager.py" line="431" />
       <source>种苹果完成</source>
       <translation>りんご植え完了</translation>
     </message>
     <message>
-      <location filename="../../scripts/task/manager.py" line="415" />
-      <source>种苹果失败</source>
-      <translation>りんご植え失敗</translation>
+      <location filename="../../scripts/task/manager.py" line="433" />
+      <source>未知任务: {task}</source>
+      <translation>不明タスク: {task}</translation>
+    </message>
+    <message>
+      <location filename="../../scripts/task/manager.py" line="494" />
+      <source>等待中 - 剩余 {mins}分{secs}秒</source>
+      <translation>待機中 - 残り {mins}分{secs}秒</translation>
     </message>
   </context>
   <context>
     <name>TaskService</name>
     <message>
-      <location filename="../../scripts/task/service.py" line="107" />
+      <location filename="../../scripts/task/service.py" line="135" />
       <source>配置 "{0}" 正在运行或停止中，请稍候</source>
       <translation>設定 "{0}" は実行中または停止中です。しばらくお待ちください</translation>
     </message>
     <message>
-      <location filename="../../scripts/task/service.py" line="125" />
+      <location filename="../../scripts/task/service.py" line="148" />
       <source>警告</source>
       <translation>警告</translation>
     </message>
     <message>
-      <location filename="../../scripts/task/service.py" line="126" />
+      <location filename="../../scripts/task/service.py" line="149" />
       <source>确认使用肾结石补充体力？？？</source>
       <translation>聖晶石でAPを回復することを確認しますか？？？</translation>
     </message>
     <message>
-      <location filename="../../scripts/task/service.py" line="132" />
+      <location filename="../../scripts/task/service.py" line="163" />
       <source>提示</source>
       <translation>ヒント</translation>
     </message>
     <message>
-      <location filename="../../scripts/task/service.py" line="133" />
+      <location filename="../../scripts/task/service.py" line="164" />
       <source>是否跳过剧情？</source>
       <translation>ストーリーをスキップしますか？</translation>
     </message>
     <message>
-      <location filename="../../scripts/task/service.py" line="166" />
-      <source>正在强制结束…</source>
-      <translation>強制終了中…</translation>
-    </message>
-    <message>
-      <location filename="../../scripts/task/service.py" line="169" />
-      <source>强制结束</source>
-      <translation>強制終了</translation>
-    </message>
-    <message>
-      <location filename="../../scripts/task/service.py" line="226" />
+      <location filename="../../scripts/task/service.py" line="267" />
       <source>失败</source>
       <translation>失敗</translation>
     </message>
     <message>
-      <location filename="../../scripts/task/service.py" line="227" />
+      <location filename="../../scripts/task/service.py" line="268" />
       <source>获取截图失败</source>
       <translation>スクリーンショット取得失敗</translation>
     </message>
     <message>
-      <location filename="../../scripts/task/service.py" line="314" />
+      <location filename="../../scripts/task/service.py" line="368" />
       <source>执行完成</source>
       <translation>実行完了</translation>
     </message>
     <message>
-      <location filename="../../scripts/task/service.py" line="316" />
+      <location filename="../../scripts/task/service.py" line="370" />
       <source>执行终止</source>
       <translation>実行終了</translation>
     </message>
     <message>
-      <location filename="../../scripts/task/service.py" line="318" />
+      <location filename="../../scripts/task/service.py" line="372" />
       <source>执行失败</source>
       <translation>実行失敗</translation>
     </message>
@@ -1540,7 +1529,6 @@
     </message>
     <message>
       <location filename="../../view/main_window.py" line="102" />
-      <location filename="../../view/main_window.py" line="109" />
       <source>强制结束</source>
       <translation>強制終了</translation>
     </message>
@@ -1550,34 +1538,34 @@
       <translation>全タスク（{names}）を強制終了しデバイス接続をリセットします。よろしいですか？</translation>
     </message>
     <message>
-      <location filename="../../view/main_window.py" line="109" />
-      <source>所有任务已结束，运行时状态已重置</source>
-      <translation>すべてのタスクが終了し、ランタイム状態がリセットされました</translation>
-    </message>
-    <message>
-      <location filename="../../view/main_window.py" line="115" />
+      <location filename="../../view/main_window.py" line="110" />
       <source>当前没有运行中的任务</source>
       <translation>実行中のタスクはありません</translation>
     </message>
     <message>
-      <location filename="../../view/main_window.py" line="117" />
+      <location filename="../../view/main_window.py" line="112" />
       <source>重置运行时状态</source>
       <translation>ランタイム状態をリセット</translation>
     </message>
     <message>
-      <location filename="../../view/main_window.py" line="118" />
+      <location filename="../../view/main_window.py" line="113" />
       <source>将断开所有已初始化的设备连接并重置运行时状态，下次启动任务时重新初始化，确定？</source>
       <translation>初期化済みデバイスを切断しランタイムをリセットします（次回タスク起動時に再初期化）。よろしいですか？</translation>
     </message>
     <message>
-      <location filename="../../view/main_window.py" line="124" />
+      <location filename="../../view/main_window.py" line="121" />
       <source>重置完成</source>
       <translation>リセット完了</translation>
     </message>
     <message>
-      <location filename="../../view/main_window.py" line="124" />
+      <location filename="../../view/main_window.py" line="121" />
       <source>运行时状态已重置</source>
       <translation>ランタイム状態がリセットされました</translation>
+    </message>
+    <message>
+      <location filename="../../view/main_window.py" line="124" />
+      <source>重置未完成</source>
+      <translation>リセットが完了していません</translation>
     </message>
     <message>
       <location filename="../../view/main_window.py" line="132" />
@@ -1637,11 +1625,7 @@
   <context>
     <name>Updater</name>
     <message>
-      <source>未找到 Updater.exe，无法检查更新。源码运行或使用源码包时不会自动更新。</source>
-      <translation>Updater.exe が見つからないため、更新を確認できません。ソースから実行している場合、自動更新は行われません。</translation>
-    </message>
-    <message>
-      <location filename="../../scripts/update.py" line="89" />
+      <location filename="../../scripts/update.py" line="119" />
       <source>检测到新版本 {remote_version} 是否更新？
 
 {description}</source>
@@ -1650,44 +1634,44 @@
 {description}</translation>
     </message>
     <message>
-      <location filename="../../scripts/update.py" line="99" />
+      <location filename="../../scripts/update.py" line="129" />
       <source>已经是最新版: {local_version}</source>
       <translation>最新版: {local_version}</translation>
     </message>
     <message>
-      <location filename="../../scripts/update.py" line="129" />
+      <location filename="../../scripts/update.py" line="163" />
+      <source>未找到 Updater.exe，跳过应用版本检查。源码运行或使用源码包时不会自动更新。</source>
+      <translation>Updater.exe が見つからないため、アプリのバージョンチェックをスキップします。ソースから実行する場合やソースパッケージを使用する場合は自動更新されません。</translation>
+    </message>
+    <message>
+      <location filename="../../scripts/update.py" line="180" />
       <source>资源更新</source>
       <translation>資源更新</translation>
     </message>
     <message>
-      <location filename="../../scripts/update.py" line="149" />
-      <source>获取远程资源版本失败，跳过资源更新</source>
-      <translation>リモート版情報の取得に失敗、更新をスキップ</translation>
-    </message>
-    <message>
-      <location filename="../../scripts/update.py" line="176" />
+      <location filename="../../scripts/update.py" line="217" />
       <source>资源更新失败: {}</source>
       <translation>アセット更新失敗: {}</translation>
     </message>
     <message>
-      <location filename="../../scripts/update.py" line="193" />
-      <source>资源更新失败，返回码: {}</source>
-      <translation>アセット更新失敗、リターンコード: {}</translation>
+      <location filename="../../scripts/update.py" line="220" />
+      <source>资源更新失败，请检查网络</source>
+      <translation>資源の更新に失敗しました。ネットワークを確認してください</translation>
     </message>
     <message>
-      <location filename="../../scripts/update.py" line="196" />
+      <location filename="../../scripts/update.py" line="223" />
       <source>资源文件更新完成</source>
       <translation>資源更新完了</translation>
     </message>
     <message>
-      <location filename="../../scripts/update.py" line="198" />
+      <location filename="../../scripts/update.py" line="227" />
       <source>资源更新检查失败: {}</source>
       <translation>アセット更新チェック失敗: {}</translation>
     </message>
     <message>
-      <location filename="../../scripts/update.py" line="205" />
-      <source>资源未就绪（assets/manifest.json 缺失），请检查网络后重启，或手动运行 Updater.exe --assets</source>
-      <translation>アセット未準備（manifest.json 欠落）。ネット接続を確認して再起動、または Updater.exe --assets を手動実行</translation>
+      <location filename="../../scripts/update.py" line="235" />
+      <source>资源未就绪（assets/manifest.json 缺失），请检查网络后重启</source>
+      <translation>資源の準備ができていません（assets/manifest.json がありません）。ネットワークを確認して再起動してください</translation>
     </message>
   </context>
   <context>
@@ -2153,12 +2137,12 @@
   <context>
     <name>fgoAndroid</name>
     <message>
-      <location filename="../../scripts/device/android.py" line="95" />
+      <location filename="../../scripts/device/android.py" line="60" />
       <source>设备连接失败</source>
       <translation>デバイス接続失敗</translation>
     </message>
     <message>
-      <location filename="../../scripts/device/android.py" line="96" />
+      <location filename="../../scripts/device/android.py" line="61" />
       <source>请检查设备连接</source>
       <translation>デバイス接続を確認してください</translation>
     </message>
@@ -2166,126 +2150,131 @@
   <context>
     <name>fgoCore</name>
     <message>
-      <location filename="../../scripts/battle/core.py" line="148" />
+      <location filename="../../scripts/battle/core.py" line="299" />
       <source>本轮战斗总数：{}</source>
       <translation>総戦闘数: {}</translation>
     </message>
     <message>
-      <location filename="../../scripts/battle/core.py" line="157" />
+      <location filename="../../scripts/battle/core.py" line="308" />
       <source>主界面</source>
       <translation>メイン画面</translation>
     </message>
     <message>
-      <location filename="../../scripts/battle/core.py" line="163" />
-      <location filename="../../scripts/battle/core.py" line="168" />
-      <location filename="../../scripts/battle/core.py" line="657" />
+      <location filename="../../scripts/battle/core.py" line="314" />
+      <location filename="../../scripts/battle/core.py" line="319" />
+      <location filename="../../scripts/battle/core.py" line="861" />
       <source>选择助战</source>
       <translation>サポート選択中</translation>
     </message>
     <message>
-      <location filename="../../scripts/battle/core.py" line="173" />
-      <location filename="../../scripts/battle/core.py" line="662" />
+      <location filename="../../scripts/battle/core.py" line="324" />
+      <location filename="../../scripts/battle/core.py" line="866" />
       <source>编队界面</source>
       <translation>編成画面</translation>
     </message>
     <message>
-      <location filename="../../scripts/battle/core.py" line="178" />
+      <location filename="../../scripts/battle/core.py" line="329" />
       <source>战斗中</source>
       <translation>戦闘中</translation>
     </message>
     <message>
-      <location filename="../../scripts/battle/core.py" line="189" />
+      <location filename="../../scripts/battle/core.py" line="340" />
       <source>剩余战斗数：{}</source>
       <translation>残り戦闘数: {}</translation>
     </message>
     <message>
-      <location filename="../../scripts/battle/core.py" line="242" />
+      <location filename="../../scripts/battle/core.py" line="393" />
       <source>战前检查</source>
       <translation>戦闘前チェック</translation>
     </message>
     <message>
-      <location filename="../../scripts/battle/core.py" line="260" />
+      <location filename="../../scripts/battle/core.py" line="411" />
       <source>吃苹果恢复体力</source>
       <translation>りんごでAP回復</translation>
     </message>
     <message>
-      <location filename="../../scripts/battle/core.py" line="297" />
-      <location filename="../../scripts/battle/core.py" line="750" />
+      <location filename="../../scripts/battle/core.py" line="450" />
+      <location filename="../../scripts/battle/core.py" line="954" />
       <source>等待战斗开始</source>
       <translation>戦闘開始を待機中</translation>
     </message>
     <message>
-      <location filename="../../scripts/battle/core.py" line="514" />
+      <location filename="../../scripts/battle/core.py" line="667" />
       <source>战斗中 第{}回合</source>
       <translation>戦闘中 第{}ターン</translation>
     </message>
     <message>
-      <location filename="../../scripts/battle/core.py" line="525" />
+      <location filename="../../scripts/battle/core.py" line="678" />
       <source>结算界面</source>
       <translation>リザルト画面</translation>
     </message>
     <message>
-      <location filename="../../scripts/battle/core.py" line="643" />
-      <location filename="../../scripts/battle/core.py" line="680" />
+      <location filename="../../scripts/battle/core.py" line="750" />
+      <source>关卡卡关</source>
+      <translation>クエストが進行不能</translation>
+    </message>
+    <message>
+      <location filename="../../scripts/battle/core.py" line="847" />
+      <location filename="../../scripts/battle/core.py" line="884" />
       <source>已过关卡数：{}</source>
       <translation>クリア済みクエスト数: {}</translation>
     </message>
     <message>
-      <location filename="../../scripts/battle/core.py" line="701" />
-      <location filename="../../scripts/battle/core.py" line="815" />
+      <location filename="../../scripts/battle/core.py" line="905" />
+      <location filename="../../scripts/battle/core.py" line="1019" />
       <source>选择关卡</source>
       <translation>クエスト選択中</translation>
     </message>
     <message>
-      <location filename="../../scripts/battle/core.py" line="804" />
+      <location filename="../../scripts/battle/core.py" line="1008" />
       <source>剧情中</source>
       <translation>ストーリー中</translation>
     </message>
     <message>
-      <location filename="../../scripts/battle/core.py" line="909" />
-      <location filename="../../scripts/battle/runtime.py" line="282" />
+      <location filename="../../scripts/battle/core.py" line="1159" />
+      <location filename="../../scripts/battle/runtime.py" line="290" />
       <source>启动游戏</source>
       <translation>ゲームを起動</translation>
     </message>
     <message>
-      <location filename="../../scripts/battle/core.py" line="913" />
+      <location filename="../../scripts/battle/core.py" line="1163" />
       <source>抽每日免费</source>
       <translation>デイリー無料ガチャ</translation>
     </message>
     <message>
-      <location filename="../../scripts/battle/core.py" line="925" />
+      <location filename="../../scripts/battle/core.py" line="1174" />
       <source>进入白纸化本</source>
       <translation>白紙化地球クエストへ</translation>
     </message>
     <message>
-      <location filename="../../scripts/battle/core.py" line="935" />
+      <location filename="../../scripts/battle/core.py" line="1183" />
       <source>进入冠位战本</source>
       <translation>冠位戴冠戦クエストへ</translation>
     </message>
     <message>
-      <location filename="../../scripts/battle/core.py" line="1192" />
+      <location filename="../../scripts/battle/core.py" line="1191" />
       <source>种苹果</source>
       <translation>りんごを植える</translation>
     </message>
     <message>
-      <location filename="../../scripts/battle/runtime.py" line="107" />
+      <location filename="../../scripts/battle/runtime.py" line="108" />
       <source>设备初始化</source>
       <translation>デバイス初期化中</translation>
     </message>
     <message>
-      <location filename="../../scripts/battle/runtime.py" line="222" />
+      <location filename="../../scripts/battle/runtime.py" line="230" />
       <source>重启游戏</source>
       <translation>ゲームを再起動中</translation>
     </message>
     <message>
-      <location filename="../../scripts/battle/runtime.py" line="227" />
-      <location filename="../../scripts/battle/runtime.py" line="285" />
+      <location filename="../../scripts/battle/runtime.py" line="235" />
+      <location filename="../../scripts/battle/runtime.py" line="293" />
       <source>启动fgo失败</source>
       <translation>FGO起動失敗</translation>
     </message>
     <message>
-      <location filename="../../scripts/battle/runtime.py" line="227" />
-      <location filename="../../scripts/battle/runtime.py" line="285" />
+      <location filename="../../scripts/battle/runtime.py" line="235" />
+      <location filename="../../scripts/battle/runtime.py" line="293" />
       <source>模拟器内可能未安装fgo</source>
       <translation>エミュレータにFGOが未インストールの可能性あり</translation>
     </message>
@@ -2293,12 +2282,12 @@
   <context>
     <name>fgoDevice</name>
     <message>
-      <location filename="../../scripts/device/base.py" line="84" />
+      <location filename="../../scripts/device/base.py" line="87" />
       <source>等待模拟器就绪</source>
       <translation>エミュレータの起動を待機中</translation>
     </message>
     <message>
-      <location filename="../../scripts/device/base.py" line="94" />
+      <location filename="../../scripts/device/base.py" line="97" />
       <source>启动模拟器</source>
       <translation>エミュレータを起動中</translation>
     </message>
@@ -2306,16 +2295,104 @@
   <context>
     <name>OptionTexts</name>
     <message>
+      <source>archer</source>
+      <translation>アーチャー</translation>
+    </message>
+    <message>
+      <source>assassin</source>
+      <translation>アサシン</translation>
+    </message>
+    <message>
+      <source>beast</source>
+      <translation>ケモノ科</translation>
+    </message>
+    <message>
+      <source>berserker</source>
+      <translation>バーサーカー</translation>
+    </message>
+    <message>
+      <source>caster</source>
+      <translation>キャスター</translation>
+    </message>
+    <message>
+      <source>chaos_seven</source>
+      <translation>混沌の七騎</translation>
+    </message>
+    <message>
+      <source>da_vinci</source>
+      <translation>ダ・ヴィンチ</translation>
+    </message>
+    <message>
+      <source>event_ce</source>
+      <translation>イベント礼装</translation>
+    </message>
+    <message>
+      <source>extra1</source>
+      <translation>エクストラ1</translation>
+    </message>
+    <message>
+      <source>extra2</source>
+      <translation>エクストラ2</translation>
+    </message>
+    <message>
+      <source>fou_mes</source>
+      <translation>フォウムズ</translation>
+    </message>
+    <message>
+      <source>lancer</source>
+      <translation>ランサー</translation>
+    </message>
+    <message>
+      <source>lawful_female</source>
+      <translation>秩序・女</translation>
+    </message>
+    <message>
+      <source>lawful_good</source>
+      <translation>秩序・善</translation>
+    </message>
+    <message>
+      <source>little_da_vinci</source>
+      <translation>ダ・ヴィンチちゃん</translation>
+    </message>
+    <message>
+      <source>living_human</source>
+      <translation>生き人</translation>
+    </message>
+    <message>
+      <source>lunch</source>
+      <translation>ランチタイム</translation>
+    </message>
+    <message>
+      <source>neutral</source>
+      <translation>中立</translation>
+    </message>
+    <message>
+      <source>rider</source>
+      <translation>ライダー</translation>
+    </message>
+    <message>
+      <source>saber</source>
+      <translation>セイバー</translation>
+    </message>
+    <message>
+      <source>spiritron_dress</source>
+      <translation>霊衣</translation>
+    </message>
+    <message>
+      <source>star_evil</source>
+      <translation>星・悪</translation>
+    </message>
+    <message>
+      <source>teatime</source>
+      <translation>ティータイム</translation>
+    </message>
+    <message>
       <source>东北女声，豪爽</source>
       <translation>東北女性、豪快</translation>
     </message>
     <message>
       <source>书页证</source>
       <translation>頁・証</translation>
-    </message>
-    <message>
-      <source>beast</source>
-      <translation>ケモノ科</translation>
     </message>
     <message>
       <source>冠位戴冠战</source>
@@ -2330,18 +2407,6 @@
       <translation>剣・弓・槍輝石</translation>
     </message>
     <message>
-      <source>saber</source>
-      <translation>セイバー</translation>
-    </message>
-    <message>
-      <source>teatime</source>
-      <translation>ティータイム</translation>
-    </message>
-    <message>
-      <source>lunch</source>
-      <translation>ランチタイム</translation>
-    </message>
-    <message>
       <source>台湾女声，温柔</source>
       <translation>台湾女性、優しい</translation>
     </message>
@@ -2352,10 +2417,6 @@
     <message>
       <source>台湾男声，温和</source>
       <translation>台湾男性、穏やか</translation>
-    </message>
-    <message>
-      <source>little_da_vinci</source>
-      <translation>ダ・ヴィンチちゃん</translation>
     </message>
     <message>
       <source>少女声音，甜美</source>
@@ -2372,10 +2433,6 @@
     <message>
       <source>弓棋子</source>
       <translation>アーチャーピース</translation>
-    </message>
-    <message>
-      <source>archer</source>
-      <translation>アーチャー</translation>
     </message>
     <message>
       <source>彩苹果</source>
@@ -2398,10 +2455,6 @@
       <translation>タスクなし</translation>
     </message>
     <message>
-      <source>star_evil</source>
-      <translation>星・悪</translation>
-    </message>
-    <message>
       <source>月光核双晶(90⭐⭐)</source>
       <translation>月光核・双晶(90⭐⭐)</translation>
     </message>
@@ -2410,36 +2463,12 @@
       <translation>キャスターピース</translation>
     </message>
     <message>
-      <source>caster</source>
-      <translation>キャスター</translation>
-    </message>
-    <message>
-      <source>assassin</source>
-      <translation>アサシン</translation>
-    </message>
-    <message>
       <source>果实(90⭐)</source>
       <translation>果実(90⭐)</translation>
     </message>
     <message>
-      <source>lancer</source>
-      <translation>ランサー</translation>
-    </message>
-    <message>
-      <source>living_human</source>
-      <translation>生き人</translation>
-    </message>
-    <message>
-      <source>event_ce</source>
-      <translation>イベント礼装</translation>
-    </message>
-    <message>
       <source>灯箭头锁(90⭐)</source>
       <translation>灯・矢尻・鎖(90⭐)</translation>
-    </message>
-    <message>
-      <source>spiritron_dress</source>
-      <translation>霊衣</translation>
     </message>
     <message>
       <source>炉心古铃</source>
@@ -2454,10 +2483,6 @@
       <translation>バーサーカーピース</translation>
     </message>
     <message>
-      <source>berserker</source>
-      <translation>バーサーカー</translation>
-    </message>
-    <message>
       <source>白纸化地球</source>
       <translation>白紙化地球</translation>
     </message>
@@ -2466,24 +2491,12 @@
       <translation>世界樹の種</translation>
     </message>
     <message>
-      <source>lawful_good</source>
-      <translation>秩序・善</translation>
-    </message>
-    <message>
-      <source>lawful_female</source>
-      <translation>秩序・女</translation>
-    </message>
-    <message>
       <source>种苹果</source>
       <translation>りんごを植える</translation>
     </message>
     <message>
       <source>立方体齿轮</source>
       <translation>キューブ・歯車</translation>
-    </message>
-    <message>
-      <source>fou_mes</source>
-      <translation>フォウムズ</translation>
     </message>
     <message>
       <source>蓝苹果</source>
@@ -2496,10 +2509,6 @@
     <message>
       <source>辽宁女声，爽朗</source>
       <translation>遼寧女性、明るい</translation>
-    </message>
-    <message>
-      <source>da_vinci</source>
-      <translation>ダ・ヴィンチ</translation>
     </message>
     <message>
       <source>量子</source>
@@ -2530,14 +2539,6 @@
       <translation>陝西女性、素朴</translation>
     </message>
     <message>
-      <source>extra1</source>
-      <translation>エクストラ1</translation>
-    </message>
-    <message>
-      <source>extra2</source>
-      <translation>エクストラ2</translation>
-    </message>
-    <message>
       <source>骑术杀狂辉石</source>
       <translation>騎・術・殺・狂輝石</translation>
     </message>
@@ -2546,21 +2547,8 @@
       <translation>ライダーピース</translation>
     </message>
     <message>
-      <source>rider</source>
-      <translation>ライダー</translation>
-    </message>
-    <message>
       <source>龙鳞蛇玉(90⭐⭐)</source>
       <translation>龍鱗・蛇玉(90⭐⭐)</translation>
     </message>
-  
-    <message>
-      <source>neutral</source>
-      <translation>中立</translation>
-    </message>
-    <message>
-      <source>chaos_seven</source>
-      <translation>混沌の七騎</translation>
-    </message>
-</context>
+  </context>
 </TS>

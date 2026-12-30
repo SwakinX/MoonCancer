@@ -418,11 +418,9 @@ logs/QUEST_STUCK_{ts}/
 
 ## 10. 外部客户端形态
 
-### 10.1 dsh 插件（DeepSeek Harness）
+### 10.1 MoonCancer 技能
 
-薄 TS 代理，独立仓库：[SwakinX/dsh-mooncancer](https://github.com/SwakinX/dsh-mooncancer)。启动编排（spawn + 等就绪）、把 /v1 工具映射注册到 dsh 的 `ctx.tools`、事件流转发为 agent 通知；提供任务监督、终态处置、介入操作、战斗辅组与观察纪律的完整工具面。**依赖面只有 /v1 契约**，不深绑 dsh 内部 API——dsh 尚处预览期，接口可能调整。
-
-**观察纪律（插件端实现，服务端不做节流）**：agent 的常驻轮询只有 `GET /v1/events`（1~2s，纯 JSON 无截图成本）；画面观察（screenshot / battle_state / query_state / ocr）仅在事件到达（task.progress / finished / stall 等）、停滞超时或行动决策前调用。插件工具层做双模式节流——**模式判定依据为目标配置任务运行/暂停状态**（任务运行中即介入/代打态，经 `/v1/status` 的 paused/running 字段或 task.paused/task.resumed 事件感知；paused/idle 为空闲态）——空闲态 battle_state ≥5s、query_state ≥3s；介入/代打态收紧至 ≥1s——缓存上次结果在间隔内直接返回。system prompt 明写"不要主动轮询画面"。screenshot 响应的 X-Shot-Ts 头可供客户端做同帧跳过。服务端 429 节流留作将来出现不受控客户端时的兜底，当前不做。
+[SwakinX/mooncancer-skill](https://github.com/SwakinX/mooncancer-skill) 提供监督规则、终态处置、手动介入和多开排障经验。宿主内置的 MCP 客户端直接连接 MoonCancer。长调用由宿主后台执行，DSH 通过技能脚本和 `pwsh` 的 `run_in_background=true` 提交，阻塞到对应任务线程退出，断线后用 `task_wait` 重挂。接入方式见 [MCP 使用指南](api-usage-guide.md)。
 
 ### 10.2 桌宠（终态）
 

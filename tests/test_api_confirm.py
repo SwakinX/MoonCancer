@@ -14,7 +14,6 @@ scripts.notify/scripts.task.service 经 sys.modules 桩或注入点替换（真�
 """
 import pathlib
 import sys
-import threading
 import time
 import types
 import unittest
@@ -157,37 +156,34 @@ class TestIntervene(unittest.TestCase):
 
     # ---- 状态门（契约 §5.3，原租约门的替代） ----
 
-    def _gate_req(self, cfg='默认'):
-        return server._Request({}, {'cfg': cfg}, None, '/v1/act/tap')
-
     def test_state_gate_running_rejected_409(self):
         ctx = IdleCtx(running=True, paused=False)
         self._patch_env([ctx])
         with self.assertRaises(ApiError) as cm:
-            server._check_state_gate(self._gate_req())
+            server._check_state_gate('默认')
         self.assertEqual((cm.exception.code, cm.exception.http_status),
                          (TASK_RUNNING, 409))
         self.assertEqual(cm.exception.detail, {'cfg': '默认'})
-        self.assertIn('task/pause', cm.exception.message)     # 提示介入路径
+        self.assertIn('task_pause', cm.exception.message)     # 提示介入路径
 
     def test_state_gate_paused_and_not_running_allow(self):
         paused = IdleCtx('A', running=True, paused=True)
         stopped = IdleCtx('B', running=False)
         self._patch_env([paused, stopped])
-        server._check_state_gate(server._Request({}, {'cfg': 'A'}, None, ''))   # 已暂停放行
-        server._check_state_gate(server._Request({}, {'cfg': 'B'}, None, ''))   # 未运行放行
+        server._check_state_gate('A')   # 已暂停放行
+        server._check_state_gate('B')   # 未运行放行
         self._patch_env([])                                   # ctx 不存在（从未运行）放行
-        server._check_state_gate(self._gate_req())
+        server._check_state_gate('默认')
 
     def test_state_gate_unknown_cfg_defers_to_tool_layer(self):
         self._patch_env([], names=('默认',))
-        server._check_state_gate(server._Request({}, {'cfg': 'ghost'}, None, ''))   # 不拦（404 归 resolve_ctx）
+        server._check_state_gate('ghost')   # 不拦（404 归 resolve_ctx）
 
     def test_state_gate_default_cfg_resolves_current(self):
         ctx = IdleCtx(running=True, paused=False)
         self._patch_env([ctx])                                # req 无 cfg → _current_cfg
         with self.assertRaises(ApiError) as cm:
-            server._check_state_gate(server._Request({}, {}, None, ''))
+            server._check_state_gate(None)
         self.assertEqual(cm.exception.detail, {'cfg': '默认'})
 
     # ---- 空闲自动恢复（契约 §5.2） ----
@@ -255,9 +251,9 @@ class TestTaskStart(unittest.TestCase):
         self.addCleanup(bus_p.stop)
         self.submitted = []
         self._submit_p = patch.object(confirm, '_submit_task',
-                                      lambda cfg, task, auto_start, count=None, quest_pos=None,
+                                      lambda ctx, task, auto_start, quest_pos=None,
                                       config_override=None:
-                                      self.submitted.append((cfg, task, auto_start)) or True)
+                                      self.submitted.append((ctx.name, task, auto_start)) or True)
         self._submit_p.start()
         self.addCleanup(self._submit_p.stop)
 
@@ -271,16 +267,16 @@ class TestTaskStart(unittest.TestCase):
 
     def test_start_plain_no_gate(self):
         self._patch_ctx()
-        out = confirm.task_start(cfg='默认', task='battle', wait=False)   # 显式异步：验受理
-        self.assertEqual(out, {'accepted': True})
+        out = confirm.task_start(cfg='默认', task='battle')   # 显式异步：验受理
+        self.assertTrue(out[1])
         self.assertEqual(self.submitted, [('默认', 'battle', True)])
         self.assertEqual(self.bus.query(0)[0], [])            # 无确认事件
 
     def test_start_main_no_gate(self):
         # API 路径无确认门（策略判断由调用方/插件侧负责）
         self._patch_ctx()
-        out = confirm.task_start(cfg='默认', task='main', wait=False)
-        self.assertEqual(out, {'accepted': True})
+        out = confirm.task_start(cfg='默认', task='main')
+        self.assertTrue(out[1])
         self.assertEqual(self.bus.query(0)[0], [])            # 无确认事件
         self.assertEqual(self.submitted, [('默认', 'main', True)])
 
@@ -297,14 +293,14 @@ class TestTaskStart(unittest.TestCase):
     def test_start_count_quest_pos_validation(self):
         # count 1~200 / quest_pos 0~2（契约 §3.16 覆盖参数域）
         self._patch_ctx()
-        for bad in ({'count': 0}, {'count': 201}, {'count': 'x'},
+        for bad in ({'config_override': {'battle_count': 0}},
                     {'quest_pos': 3}, {'quest_pos': -1}):
             with self.assertRaises(ApiError) as cm:
                 confirm.task_start(cfg='默认', task='battle', **bad)
             self.assertEqual(cm.exception.code, VALIDATION)
         self.assertEqual(self.submitted, [])
         # 合法值受理
-        confirm.task_start(cfg='默认', task='battle', count=5, quest_pos=2, wait=False)
+        confirm.task_start(cfg='默认', task='battle', config_override={"battle_count": 5}, quest_pos=2)
         self.assertEqual(self.submitted, [('默认', 'battle', True)])
 
     def test_start_task_running_conflict(self):
@@ -336,11 +332,11 @@ class TestTaskStart(unittest.TestCase):
             'scripts.task.service': types.SimpleNamespace(
                 TaskRequest=FakeRequest, task_service=fake_svc),
         }), patch.object(confirm, '_submit_task', _REAL_SUBMIT):   # 还原真实实现
-            ok = confirm._submit_task('默认', 'battle', True, 5, 2)
+            ok = confirm._submit_task(types.SimpleNamespace(name='默认', run=True), 'battle', True, 2, {'battle_count': 5})
         self.assertTrue(ok)
         self.assertEqual(captured, {'task': 'battle', 'config_name': '默认',
                                     'auto_start': True, 'skip_confirm': True,
-                                    'count': 5, 'quest_pos': 2, 'config_override': None,
+                                    'quest_pos': 2, 'config_override': {'battleCount': 5},
                                     'source': 'api'})   # 标记 API 发起（无人在场）
 
 

@@ -206,14 +206,14 @@ class NemuClient:
             NemuClient._executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix='NemuWorker')
         return NemuClient._executor
 
-    @staticmethod
-    def release_instance(nemu_folder, instance_id):
+    def release_instance(self):
+        # 重试时同一实例可能已重连，仅摘掉原来的客户端。
         with NemuClient._pool_lock:
-            for (k, v) in NemuClient.connections.items():
-                if v.nemu_folder == nemu_folder and v.instance_id == instance_id:
-                    del NemuClient.connections[k]
-                    v.disconnect()
-                    return
+            for key, client in NemuClient.connections.items():
+                if client is self:
+                    del NemuClient.connections[key]
+                    break
+            self.disconnect()
 
     def __init__(self, nemu_folder, instance_id, logger, display_id=0):
         self.lib = None
@@ -516,13 +516,10 @@ class NemuControl(DeviceBase):
         return True
         
     def _cleanup(self):
-        try:
-            if self.client:
-                self.client.release_instance(self.nemu_folder,self.instance_id)
-        except Exception as e:
-            logger.debug(e)
-        self.client = None
-        # NemuClient.connections.clear()
+        if self.client:
+            self.client.release_instance()
+            self.client = None
+
     def setOrientation(self):
         self.client.get_resolution()
         rotates = 0

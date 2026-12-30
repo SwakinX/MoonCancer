@@ -12,10 +12,18 @@ $rapidocrYamlPath = ".venv\Lib\site-packages\rapidocr\*.yaml"
 # --- Nuitka 包含/排除配置（--include-module / --nofollow-import-to），修改此处即可 ---
 # 强制包含：rapidocr 为 PEP 562 懒加载包，需显式包含 rapidocr.main 等入口，否则运行时 import_module 报 ModuleNotFoundError
 $includeModules = @(
+        'uvicorn.protocols.http.h11_impl', 'uvicorn.lifespan.on', 'uvicorn.loops.asyncio',
         'asyncio', 'PIL', 'PySide6', 'cv2', 'edge_tts', 'numpy', 'qfluentwidgets',
         'requests', 'shapely', 'sounddevice', 'soundfile', 'tqdm', 'yaml', 'regex', 'idna',
         'rapidocr', 'rapidocr.main', 'rapidocr.inference_engine.onnxruntime', 'rapidocr.inference_engine.openvino'
 ) -join ','
+# MCP 使用自身的 Bearer 校验，requests 使用 Python 自带的 TLS，不需要 JWT、PyOpenSSL 或 HTTPX 命令行。
+$nofollowMcp = 'jwt,cryptography,urllib3.contrib.pyopenssl,httpx._main'
+# 低频的协议和校验代码保留为字节码，避免编译成 C 后扩大主程序。原生扩展仍随包分发。
+$mcpBytecode = @(
+        'mcp', 'pydantic', 'pydantic_settings', 'jsonschema', 'referencing', 'anyio',
+        'httpx', 'httpcore', 'h11', 'starlette', 'sse_starlette', 'uvicorn', 'click', 'python_multipart'
+) | ForEach-Object { "--noinclude-custom-mode=${_}:bytecode" }
 # 排除-rapidocr：未安装且不会用到的推理后端
 $nofollowRapidocr = @(
         'rapidocr.inference_engine.paddle', 'rapidocr.inference_engine.pytorch',
@@ -24,7 +32,7 @@ $nofollowRapidocr = @(
 # 排除-通用：测试/文档/示例、pywin32 事件日志
 $nofollowMisc = @(
         'tests', 'docs', 'examples', 'demos', '__pycache__', '*.tests', '*.docs', '*.examples',
-        'win32evtlogutil'
+        'win32evtlogutil', 'pydantic.mypy', 'mypy'
 ) -join ','
 # 排除-aiohttp：只保留客户端能力，去掉 web 服务端子模块
 $nofollowAiohttp = @(
@@ -61,7 +69,7 @@ try {
 
         # 使用 Nuitka 编译 Python 脚本（包含/排除列表见文件开头的变量定义）
         Write-Output "开始编译"
-        uv run --no-dev  --group build -m nuitka --msvc=latest --standalone --include-windows-runtime-dlls=yes --windows-console-mode=attach --remove-output --windows-icon-from-ico=$iconPath --output-dir=$buildDir --output-folder-name=MoonCancer --output-filename=MoonCancer.exe --include-data-files=$rapidocrYamlPath=rapidocr/ --assume-yes-for-downloads --windows-uac-admin --enable-plugin=pyside6 --include-module=$includeModules --nofollow-import-to=$nofollowRapidocr --nofollow-import-to=$nofollowMisc --nofollow-import-to=$nofollowAiohttp --nofollow-import-to=$nofollowOpenvino --company-name=SwakinX --product-name=MoonCancer --file-description="MoonCancer BB亲小助手" --file-version=$versionNumber --product-version=$versionNumber --copyright=Swakin --trademarks=SwakinX --main=$MoonCancerPyPath
+        uv run --no-dev  --group build -m nuitka --msvc=latest --standalone --include-windows-runtime-dlls=yes --windows-console-mode=attach --remove-output --windows-icon-from-ico=$iconPath --output-dir=$buildDir --output-folder-name=MoonCancer --output-filename=MoonCancer.exe --include-data-files=$rapidocrYamlPath=rapidocr/ --assume-yes-for-downloads --windows-uac-admin --enable-plugin=pyside6 --include-module=$includeModules @mcpBytecode --nofollow-import-to=$nofollowMcp --nofollow-import-to=$nofollowRapidocr --nofollow-import-to=$nofollowMisc --nofollow-import-to=$nofollowAiohttp --nofollow-import-to=$nofollowOpenvino --company-name=SwakinX --product-name=MoonCancer --file-description="MoonCancer BB亲小助手" --file-version=$versionNumber --product-version=$versionNumber --copyright=Swakin --trademarks=SwakinX --main=$MoonCancerPyPath
         if ($LASTEXITCODE -ne 0) {
                 Copy-Item -Path nuitka-crash-report.xml -Destination $buildDir -Force 
                 throw "Nuitka 编译失败。"
@@ -109,6 +117,11 @@ try {
 
         # Write-Output "开始复制文件..."
         
+        # FastMCP 导入时读取包版本，字节码模式下 Nuitka 不会内联此值。
+        $mcpMetadata = Get-Item '.venv\Lib\site-packages\mcp-*.dist-info\METADATA' -ErrorAction Stop
+        $mcpInfo = New-Item -ItemType Directory -Path "$MoonCancerDistPath\$($mcpMetadata.Directory.Name)" -Force
+        Copy-Item -LiteralPath $mcpMetadata.FullName -Destination $mcpInfo -ErrorAction Stop
+
         # 复制 pyqttoast 目录
         Write-Output "开始复制 pyqttoast 目录..."
         New-Item -ItemType Directory -Path "$MoonCancerDistPath\pyqttoast" -Force 
