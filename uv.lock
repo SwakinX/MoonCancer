@@ -375,7 +375,7 @@ wheels = [
 
 [[package]]
 name = "mooncancer"
-version = "3.0.1"
+version = "3.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "edge-tts" },

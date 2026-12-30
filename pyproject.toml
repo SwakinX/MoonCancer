@@ -1,6 +1,6 @@
 [project]
 name = "MoonCancer"
-version = "3.0.1"
+version = "3.1.0"
 description = "MoonCancer BB亲小助手"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
