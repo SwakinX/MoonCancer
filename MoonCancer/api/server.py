@@ -56,7 +56,7 @@ def _logs_dir() -> str:
     return os.path.abspath('../logs')
 
 
-def _emulator_running(cfg) -> bool:
+def _emulator_running(cfg) -> bool | None:
     """模拟器实例运行探测接缝（scripts.device.controller.emulator_running 惰性
     导入——真模块连带 device/manager 全家，status 轮询不加重导入面；测试
     patch 本函数离线注入）"""

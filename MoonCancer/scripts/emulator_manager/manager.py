@@ -332,10 +332,12 @@ class MuMuManager(SimulatorManager):
     def get_adb_port(self, instance_id: int):
         return _mumu_adb_address(self.manager_path or self.get_manager_path(), instance_id)
 
-    def is_running(self, instance_id: int):
+    def is_running(self, instance_id: int) -> bool | None:
         try:
             self.get_manager_path()
-            proc = safe_check_output([self.manager_path, "info", "-v", str(instance_id)], encoding="utf-8")
+            # 管理器可能阻塞在权限提示，避免拖住 MCP status 和设备检查。
+            proc = safe_check_output([self.manager_path, "info", "-v", str(instance_id)],
+                                     encoding="utf-8", timeout=3)
             info = json.loads(proc)
             if info["is_process_started"]:
                 return info["is_android_started"]

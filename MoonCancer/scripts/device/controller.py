@@ -21,7 +21,7 @@ from scripts.task.context import current_ctx
 logger = get_logger('Device')
 
 
-def emulator_running(cfg=None) -> bool:
+def emulator_running(cfg=None) -> bool | None:
     """检测配置绑定的模拟器实例是否正在运行。
 
     MuMu/雷电按实例查询（多开实例共享 VM 进程名，按进程名匹配会把其他
@@ -33,7 +33,7 @@ def emulator_running(cfg=None) -> bool:
     try:
         if sim in ('mumu', 'mumu_global'):
             from scripts.emulator_manager import MuMuManager
-            return bool(MuMuManager().is_running(int(c.instanceID.value)))
+            return MuMuManager().is_running(int(c.instanceID.value))
         if sim in ('leidian', 'leidian14'):
             from scripts.emulator_manager.manager import _ld_manager_path, LDManager
             console = _ld_manager_path('9' if sim == 'leidian' else '14')

@@ -41,6 +41,18 @@ class StartTimeoutTest(unittest.TestCase):
         self.assertTrue(proc.killed)
 
 
+def test_mumu_status_timeout_reports_unknown(monkeypatch):
+    from types import SimpleNamespace
+    from scripts.device.controller import emulator_running
+    from scripts.emulator_manager import manager
+
+    monkeypatch.setattr(manager, '_mumu_manager_path', lambda _: 'MuMuManager.exe')
+    cfg = SimpleNamespace(simulatorType=SimpleNamespace(value='mumu'), instanceID=SimpleNamespace(value=2))
+    with patch.object(manager, 'safe_check_output', side_effect=subprocess.TimeoutExpired('info', 3)) as probe:
+        assert emulator_running(cfg) is None
+        probe.assert_called_once_with(['MuMuManager.exe', 'info', '-v', '2'], encoding='utf-8', timeout=3)
+
+
 def test_mumu_launch_fallback(monkeypatch):
     from unittest.mock import Mock
     from scripts.emulator_manager import manager
