@@ -413,7 +413,7 @@ def _configs_snapshot(cfg=None) -> list:
                 region = c.region.value
                 sim_type = c.simulatorType.value
                 emu_cfg = c
-                if cfg is not None:
+                if cfg is not None and ctx is None:
                     fuse['max'] = c.fuseFrames.value
             except Exception as e:
                 if cfg is not None:

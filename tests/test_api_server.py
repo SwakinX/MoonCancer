@@ -195,7 +195,9 @@ def test_targeted_status_does_not_probe_other_instances(monkeypatch):
     cfg = types.SimpleNamespace(**{s.attr: types.SimpleNamespace(value=1) for s in server.plans.FIELD_SPECS})
     cfg.simulatorType.value = 'mumu'
     cfg.eatApple.value = '金苹果'
-    target = types.SimpleNamespace(name='小号', cfg=cfg, is_running=False, device=None, fuse=None)
+    cfg.fuseFrames.value = 600
+    target = types.SimpleNamespace(name='小号', cfg=cfg, is_running=False, device=None,
+                                   fuse=types.SimpleNamespace(max=450))
     peer = types.SimpleNamespace(name='日常', cfg=cfg, is_running=True)
     from common import config
     monkeypatch.setattr(config, 'build_config', lambda _, *, strict: cfg)
@@ -208,8 +210,12 @@ def test_targeted_status_does_not_probe_other_instances(monkeypatch):
         lookup.assert_called_once_with('小号')
         probe.assert_called_once_with('小号', cfg)
         assert rows[0]['plan']['eat_apple'] == '金苹果'
+        assert rows[0]['fuse']['max'] == 450
+        assert rows[0]['plan']['fuse_frames'] == 600
         assert rows[0]['active_peers'][0]['name'] == '日常'
         assert '金苹果' in server._display('status', {'configs': rows}, 'compact')
+        lookup.return_value = None
+        assert server._configs_snapshot('小号')[0]['fuse']['max'] == 600
         with pytest.raises(ApiError):
             server._configs_snapshot('无此方案')
 
@@ -267,6 +273,8 @@ def test_count_settled_battle_even_when_bond_full(settled, bond, expected):
             patch.object(core, 'notify_set_content'), patch.object(core, 'update_battle_result') as report, \
             patch.object(core, 'current_device'):
         assert battle.battleProc() is (True if settled and bond < 10 else None)
+        assert battle.summary['battles_completed'] == expected
+        assert report.call_count == expected
         battle.report_progress()
         assert report.call_count == expected
     assert battle.summary['battles_completed'] == expected
