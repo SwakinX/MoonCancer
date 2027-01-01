@@ -1,4 +1,6 @@
 import asyncio, threading
+from dataclasses import dataclass
+import cv2
 from difflib import SequenceMatcher
 from typing import Optional, Tuple
 from scripts.detect.detector import XDetect as Detect
@@ -14,7 +16,18 @@ from common.const import ALLVOICE, DEFAULT_VOICE_KEY
 from scripts.voice import roles
 from scripts.task.schedule import schedule,ScriptStop
 from common.logger import get_logger
+from common.hooks import get_current_ctx
+
 logger = get_logger("fgoTTS")
+dialogue_logger = get_logger("Eisyou")
+
+
+def _log_dialogue(role, text):
+    # UI 槽运行在主线程，必须在发出信号前按任务上下文记录台词。
+    dialogue_logger.info("%s: %s", role, text)
+    signal.logText.emit(role, text)
+
+
 # 注意：PlotReader 为单例且部分状态（去重/对齐器/引擎）跨会话共享，
 # 多配置并发朗读会互相干扰（去重跳读/引擎随 region 重建），多开听书不支持（§16.10）。
 VOICE_MATCH_RATIO = 0.7   # 配音表/名库模糊匹配阈值（本模块内统一）
@@ -26,7 +39,9 @@ OPTION_ROW_TOL = 36       # 行框中心与高亮条中心的最大纵向偏差�
                           # 实测：条中心 244/369（间距 125），选项正文中心 214/339（偏 30）；
                           # 第二选项的「Paper Moon」注音小字中心 314（距条 55，必须丢弃）
 OPTION_TAP_WAIT_MS = 100     # 点击后等待（毫秒）：touch 的 wait 不是按压时长，按压固定 10ms
-OPTION_TAP_INTERVAL_S = 0.2  # 两次固定点击的间隔（秒）：估算值，避免过快/过长，真机再调
+OPTION_TAP_INTERVAL_S = 0.2  # 面板仍在原处才补第二次点击
+LOOKAHEAD_SECONDS = 1.0
+STOP_CHECK_INTERVAL = 0.12  # 合成和播放期间仅响应停止请求，不因翻页中断
 
 
 def _nearest_bar(y: float, bars) -> Optional[int]:
@@ -37,12 +52,10 @@ def _nearest_bar(y: float, bars) -> Optional[int]:
         return None
     idx = min(range(len(bars)), key=lambda i: abs(y - bars[i]))
     return idx if abs(y - bars[idx]) <= OPTION_ROW_TOL else None
-import regex as re
 import soundfile as sf
 import sounddevice as sd
 from edge_tts import Communicate
 import io
-import time
 
 eisyouStop = threading.Event()
 # 注意：eisyouStop 为全局事件，多任务同时跳剧情时会互相影响（后续可按上下文拆分）
@@ -98,6 +111,14 @@ def read_plot(is_monitor=True):
     finally:
         plot_reader._eisyou_active = False
 
+@dataclass
+class _Preview:
+    regions: list
+    name: str
+    text: str
+    audio: Optional[tuple] = None  # (voice, rate, bytes)，只供下一次取帧复核
+
+
 class PlotReader():
     _instance = None
     _lock = threading.Lock()
@@ -113,16 +134,17 @@ class PlotReader():
             return
         self.voice_lock = threading.Lock()
         self._eisyou_active = False
+        self._voice_ctx = None
         self._aligner = None    # Atlas 对齐器（懒加载，随服区切换重建）
         self._engine = None     # 语音预合成引擎（随对齐器一同重建）
-        self._last_read = ''    # 上一句已读正文的归一化文本（切句等待基准）
-        self._pending_text = None  # 上一轮等待已识别的稳定正文（下一轮直接复用）
-
+        self._watch = None
+        self._preview = None
+        self._interrupted = False
+        self._last_ocr = None
         self._voice_assign = {}  # 本进程内已分配角色→音色键（防同一角色每次解析随机换音色）
         self._last_progress = None  # 上一枚状态区进度（当前页, 总页数），用于同页不刷
-        self._last_key = None   # 上一句去重键：锁定=页 / 未锁定=角色+文本（§16.7）
+        self._last_key = None   # 已读剧本页，与屏幕文字分别去重
         self._last_option_panel = None  # 上一次已朗读面板的 OCR 行（相似度去重基准）
-        self._force_next = False  # 切句等待超时的自愈：强制喂入（同文本下一页）
         self._click_bar = None    # 本轮点击的是第几条（0 起；None=未能定位）
         self._click_block = None  # 点击所属选项块（含分支起止，点击后据此跳转）
         self.loop = asyncio.new_event_loop()
@@ -147,35 +169,109 @@ class PlotReader():
         from scripts.task.context import current_device
         return current_device()
 
+    @staticmethod
+    def _ink(frame, area):
+        # 只看高亮字形，避开右下翻页动画。比较小块，长句只改一个字也能发现。
+        x, y, right, bottom = area
+        roi = frame.im[y:bottom, x:right]
+        return cv2.inRange(roi[:, :, :3], (192, 192, 192), (255, 255, 255))
+
+    @staticmethod
+    def _same_ink(left, right):
+        return all(cv2.norm(a, b, cv2.NORM_INF) == 0
+                   for (_, a), (_, b) in zip(left, right, strict=True))
+
+    @staticmethod
+    def _significant_diff(diff):
+        # 在 32×32 的区域内约 42 个前景像素变化；忽略少量压缩噪声。
+        h, w = diff.shape
+        return cv2.countNonZero(diff) >= 42 and cv2.resize(
+            diff, (w // 32, h // 32), interpolation=cv2.INTER_AREA).max() >= 11
+
+    def _confirm_dialogue(self, frame, regions, expected):
+        """镜头移动也会改变高亮区域，复核原始名牌和正文，不推进剧本游标。"""
+        preview = self._preview
+        if preview and self._same_ink(preview.regions, regions):
+            return (preview.name, preview.text) == expected
+        name, text = self._dialogue_text(frame)
+        if (name, text) != expected:
+            self._preview = _Preview(regions, name, text) if text.strip() else None
+            return False
+
+        # OCR 期间可能又快进了。点击前检查两帧共有的字形是否仍在，忽略移动的亮斑。
+        latest = Detect()
+        if (latest.isOption(refresh=False) or not latest.isDailogue(refresh=False)
+                or (self._eisyou_active and eisyouStop.is_set())):
+            return False
+        for (area, before), (_, after) in zip(self._watch[1], regions, strict=True):
+            stable = cv2.bitwise_and(before, after)
+            if self._significant_diff(cv2.subtract(stable, self._ink(latest, area))):
+                return False
+        return True
+
+    def _screen_changed(self, expected=None):
+        if self._watch is not None and self._eisyou_active and eisyouStop.is_set():
+            self._interrupted = True
+        if self._interrupted:
+            return True
+        if self._watch is None:
+            return False
+        option, regions = self._watch
+        frame = Detect()
+        visible = frame.isOption(refresh=False) if option else frame.isDailogue(refresh=False)
+        if not visible or (not option and frame.isOption(refresh=False)):
+            self._interrupted = True
+        else:
+            current = [(area, self._ink(frame, area)) for area, _ in regions]
+            if any(self._significant_diff(cv2.absdiff(before, after))
+                   for (_, before), (_, after) in zip(regions, current, strict=True)):
+                if not option and expected and self._confirm_dialogue(frame, current, expected):
+                    logger.debug('画面变化，复核名牌和台词相同，继续自动点击')
+                    return False
+                self._interrupted = True
+        if self._interrupted:
+            logger.debug('画面已切换，跳过自动点击，下一轮重新取帧')
+        return self._interrupted
+
     def readDialogue(self):
-        detect = Detect()          # 本帧唯一截图：选项/对话框/名牌/正文共用同一帧
-        pending = self._pending_text
-        self._pending_text = None
+        detect = Detect()
         option = detect.isOption(refresh=False)
         if option:
-            # detectOption 恒确认（无内容也直接点）；坐标用 isOption 的返回值
-            bars = detect.optionBars(refresh=False)   # 本帧唯一一次条匹配：下传共用
-            self.detectOption(bars)
-            tap = option
-            bi = _nearest_bar(option[1], bars)
-            if bi is not None:
-                self._click_bar = bi                       # isOption 落点在第几条
-                tap = (option[0], bars[bi])                # 按「第几条」精确落点
-            # 固定两次短按：首次可能落在动画期被吃掉，第二次兜底；
-            # wait 是点击后等待，按压本身仅 10ms，不会触发长按
-            self._device().touch(tap, OPTION_TAP_WAIT_MS)
-            schedule.sleep(OPTION_TAP_INTERVAL_S)
-            self._device().touch(tap, OPTION_TAP_WAIT_MS)
-            self._after_option_click()
-        schedule.sleep(0.1)
-        if detect.isDailogue(refresh=False):
-            self.detectDailogue(detect, pending)
-            self._device().touch((0.1, 0.5),500)
-            self._pending_text = self._wait_text_change()   # 等切句+稳定，文本留给下一轮
-        
+            self._preview = None
+        if not option and not detect.isDailogue(refresh=False):
+            self._preview = None
+            schedule.sleep(0.08)
+            return
+        areas = [(128, 160, 1120, 416)] if option else [(24, 488, 376, 552), (24, 552, 1176, 712)]
+        self._interrupted = False
+        self._watch = (bool(option), [(area, self._ink(detect, area)) for area in areas])
+        try:
+            if option:
+                bars = detect.optionBars(refresh=False)
+                self.detectOption(bars)
+                if self._screen_changed():
+                    return
+                bi = _nearest_bar(option[1], bars)
+                tap = option if bi is None else (option[0], bars[bi])
+                self._click_bar = bi
+                self._device().touch(tap, OPTION_TAP_WAIT_MS)
+                schedule.sleep(OPTION_TAP_INTERVAL_S)
+                if not self._screen_changed():
+                    self._device().touch(tap, OPTION_TAP_WAIT_MS)
+                self._after_option_click()
+                return
+            self._last_option_panel = None
+            expected = self.detectDailogue(detect)
+            schedule.sleep(0)
+            if not self._screen_changed(expected):
+                self._preview = None
+                self._device().touch((0.1, 0.5), 100)
+        finally:
+            self._watch = None
+
     def has_text(self, txt):
         """检查文本是否包含可读内容"""
-        return bool(re.search(r'[\u4e00-\u9fa5A-Za-z]', txt))
+        return any(c.isalnum() for c in (txt or ''))
 
     def _get_aligner(self) -> AtlasAligner:
         """按当前服区懒加载对齐器与语音引擎（cfg.region 切换时重建）
@@ -183,7 +279,8 @@ class PlotReader():
         region 在任务配置 Config 上（GUIConfig 无此字段）：经 cfg 代理取
         任务上下文配置，主线程回退 UI 配置——与 fgoDetect 的区域选择同链路"""
         region = cfg_proxy.region.value
-        if self._aligner is None or self._aligner.region != region:
+        ctx = get_current_ctx()
+        if self._aligner is None or self._aligner.region != region or self._voice_ctx is not ctx:
             if self._engine is not None:
                 self._engine.close()      # 旧 worker 退出，防线程泄漏
             if self._aligner is not None:
@@ -196,6 +293,7 @@ class PlotReader():
                 stop_event=eisyouStop,
                 rate_provider=lambda: self.rate,
             )
+            self._voice_ctx = ctx
         return self._aligner
 
     def _engine_ready(self) -> bool:
@@ -291,10 +389,7 @@ class PlotReader():
         else:
             logger.info(f'快进接续：{res.progress[0]}/{res.progress[1]} 页')
         try:
-            queued = self._engine.ensure_section(res.script_id, res.page.index,
-                                                cfgGUI.masterName.value)
-            if queued:
-                logger.info(f'预合成入队 {queued} 页')
+            self._engine.request_section(res.script_id, res.page.index, cfgGUI.masterName.value)
         except Exception as e:
             logger.warning(f'预合成调度异常: {e}')
 
@@ -318,46 +413,16 @@ class PlotReader():
 
     def reset_read_state(self):
         """清空去重/提示状态（新一次听书从干净状态开始）"""
-        self._last_read = ''
         self._last_key = None
         self._last_option_panel = None
-        self._force_next = False
+        self._last_ocr = None
+        self._preview = None
+        self._interrupted = False
+        self._watch = None
         self._click_bar = None
         self._click_block = None
-        self._pending_text = None
-
-    def _wait_text_change(self, timeout_s: float = 8.0) -> Optional[str]:
-        """触摸后等待下一句文字显示完成（§16.7：严格点一句读一句）。
-
-        完成标志沿用旧循环的对话框菱形（DIALOGUE 模板，右下角 ROI）：
-        触摸后本页标志先消失、新一页文字打完后再出现；等待阶段只做模板
-        匹配（每轮一次整屏截图，不上正文 OCR），标志出现后只做一次正文
-        OCR。标志始终不消失视为触摸未生效，交下一轮重拍；超时且锁定态
-        时置 _force_next"""
-        _t0 = time.monotonic()
-        deadline = _t0 + timeout_s
-        gone = False
-        while time.monotonic() < deadline:
-            schedule.sleep(0.12)
-            dlg = Detect.cache.isDailogue()          # 完成标志：刷新截图 + 模板匹配
-            if dlg:
-                if gone:
-                    txt = Detect.cache._ocrText((0.02, 0.765, 0.93, 0.98), refresh=False)
-                    if txt and normalize(txt) != self._last_read:
-                        return txt                   # 唯一一次正文 OCR，直接用于朗读
-                    return None                      # 仍是上一句：交下一轮重拍
-                if time.monotonic() - _t0 > 1.5:
-                    return None                      # 标志始终未消失：触摸未生效
-            else:
-                gone = True
-                if Detect.cache.isOption(refresh=False):
-                    return None                      # 选项面板交下一轮 detectOption
-        try:
-            if self._aligner is not None and self._aligner.is_locked:
-                self._force_next = True
-        except Exception:
-            pass
-        return None
+        if self._aligner is not None:
+            self._aligner.reset()
 
     def _aligner_same_screen(self, norm: str) -> bool:
         """锁定态同屏判断（页级去重）：OCR 文本仍对应当前已读页"""
@@ -368,56 +433,70 @@ class PlotReader():
             logger.debug(f'同屏判断异常: {e}')
             return False
 
-    def detectDailogue(self, detect=None, pending=None):
-        """检测对话文本；detect 为本轮唯一帧，pending 为上一轮等待已识别的稳定正文"""
-        detect = detect or Detect()
-        name = detect._ocrSingleText((0.02,0.68,0.3,0.77), refresh=False)
+    def _dialogue_text(self, detect):
+        name = detect._ocrSingleText((0.02, 0.68, 0.3, 0.77), refresh=False) or ''
         if not self.has_text(name):
             name = "？？？" if "？" in name or "?" in name else '旁白'
+        return name, detect._ocrText((0.02, 0.765, 0.93, 0.98), refresh=False) or ''
 
-        txt = pending if pending is not None else \
-            detect._ocrText((0.02,0.765,0.93,0.98), refresh=False)
-        if txt and self.has_text(txt):
-            norm = normalize(txt)
-            forced = self._force_next
-            self._force_next = False
-            if not forced and self._aligner_same_screen(norm):
-                logger.debug('屏幕未翻页，跳过重复朗读')
-                schedule.sleep(0.3)
-                return
-            key = ('O', normalize(name), norm)   # 未锁定键可先算：角色+文本（不同角色同台词都要读）
-            if key == self._last_key and not forced:
-                logger.debug('同句同角色去重，跳过朗读（不重复喂对齐器）')
-                schedule.sleep(0.3)
-                return
-            if forced and self._aligner is not None and self._aligner.is_locked:
-                res = self._aligner.force_step(1)   # 超时只推进一页，不做整本检索
-            else:
-                res = self._align(name, txt)
+    def detectDailogue(self, detect=None):
+        """候选须与新帧的名牌和正文同时吻合，才复用识别结果。"""
+        detect = detect or Detect()
+        preview, self._preview = self._preview, None
+        if preview and self._watch and self._same_ink(preview.regions, self._watch[1]):
+            name, txt = preview.name, preview.text
+        else:
+            preview = None
+            name, txt = self._dialogue_text(detect)
+        if txt.strip():
+            self._read_dialogue(name, txt, preview)
+            return name, txt
 
-            if res is not None and res.unlocked_now:
-                logger.info('剧本对齐失配，已切回 OCR')   # 别让状态栏停留在旧「已锁定」
-                self._update_progress((0, 0))                  # 未锁定：显示 --/-- 页
-            if res is not None and res.locked:
-                self._update_progress(res.progress)             # 状态区：当前节页序号/总页数
-                key = ('P', res.script_id, res.page.index)
-                if key == self._last_key and not forced:
-                    logger.debug('同页去重，跳过朗读')
-                    return
-                spoken = render_master(res.page.text, cfgGUI.masterName.value)   # [%1] → 配置名，对齐流不受影响
-                signal.logText.emit(res.speaker, spoken.replace('\n', ''))   # 权威文本入对话记录（单行）
-                self._prefetch(res)
-                self.read(res.speaker, spoken,
-                          preset=self._preset_audio(res.speaker, spoken))
-                try:
-                    self._aligner.mark_page_read(res.script_id, res.page.index)
-                except Exception as e:
-                    logger.debug(f'已读标记失败: {e}')
-            else:
-                signal.logText.emit(name, txt.replace('\n', ''))
-                self.read(name, txt)
-            self._last_key = key
-            self._last_read = norm
+    def _read_dialogue(self, name, txt, preview):
+        norm = normalize(txt)
+        # 翻页动画、短暂消失的完成标记和后台锁定均不应使刚读完的一句重播。
+        ocr_key = (normalize(name), strip_punct(norm) or norm)
+        if self._last_ocr == ocr_key or (
+                self._last_ocr and self._last_ocr[0] == ocr_key[0] and self._aligner_same_screen(norm)):
+            logger.debug('同屏同角色，跳过重复朗读')
+            schedule.sleep(0.1)
+            return
+        if not self.has_text(txt):
+            _log_dialogue(name, ''.join(txt.splitlines()))
+            self._last_ocr = ocr_key
+            self._last_key = None
+            return
+        # 取帧后只处理这一句，不追赶合成期间的翻页。播完再判断是否需要自动点击。
+        res = self._align(name, txt)
+        key = None
+        if res is not None and res.unlocked_now:
+            logger.info('剧本对齐失配，已切回 OCR')   # 别让状态栏停留在旧「已锁定」
+            self._update_progress((0, 0))                  # 未锁定：显示 --/-- 页
+        if res is not None and res.locked:
+            self._update_progress(res.progress)             # 状态区：当前节页序号/总页数
+            key = ('P', res.script_id, res.page.index)
+            if key == self._last_key:
+                logger.debug('同页去重，跳过朗读')
+                return
+            spoken = render_master(res.page.text, cfgGUI.masterName.value)   # [%1] → 配置名，对齐流不受影响
+            _log_dialogue(res.speaker, spoken.replace('\n', ''))   # 权威文本入对话记录（单行）
+            preset = self._preset_audio(res.speaker, spoken)
+            self._prefetch(res)
+            preset = self._preview_preset(preview, res.speaker, spoken, preset)
+            self.read(res.speaker, spoken, preset=preset)
+            if self._interrupted:
+                return
+            try:
+                self._aligner.mark_page_read(res.script_id, res.page.index)
+            except Exception as e:
+                logger.debug(f'已读标记失败: {e}')
+        else:
+            _log_dialogue(name, txt.replace('\n', ''))
+            self.read(name, txt, preset=self._preview_preset(preview, name, txt, None))
+        if self._interrupted:
+            return
+        self._last_key = key
+        self._last_ocr = ocr_key
 
     def _option_authority(self, lines, bar_count):
         """锁定态逐行比对就近剧本选项块：只返回匹配上的行（一行对一页）
@@ -438,10 +517,10 @@ class PlotReader():
 
     @staticmethod
     def _match_pages(lines, pages):
-        """逐行 ↔ 页一对一文本相似度匹配（保留原判定口径），返回 [(序号, speaker, 读白)]"""
+        """逐行与选项页一对一匹配，返回 [(序号, speaker, 读白)]"""
         used, out = set(), []
         for line in lines:
-            l_norm = strip_punct(normalize(line))   # 双方都去标点再比，标点差异不参与相似度
+            l_norm = strip_punct(option_spoken(line))   # 双方都去标点再比，标点差异不参与相似度
             if not l_norm:
                 continue
             best_i, best_r = None, 0.0
@@ -452,13 +531,15 @@ class PlotReader():
                 if not p_norm:
                     continue                        # 剧本页同样无文字：无可比内容
                 r = SequenceMatcher(None, l_norm, p_norm).ratio()
-                if (r >= 0.45 or l_norm in p_norm or p_norm in l_norm) and r > best_r:
+                if (r == 1 or (min(len(l_norm), len(p_norm)) >= 7 and r >= 0.85)) and r > best_r:
                     best_i, best_r = i, r
             if best_i is not None:
                 used.add(best_i)
                 page = pages[best_i]
                 out.append((best_i, page.speaker or '御主',
                             render_master(option_spoken(page.text), cfgGUI.masterName.value)))
+            elif len(l_norm) > 1:
+                return None  # 有整行未匹配时改读画面，不丢掉该选项
         return out or None
 
     def _block_near_cursor(self):
@@ -500,9 +581,13 @@ class PlotReader():
         if not prev or len(prev) != len(lines):
             return False
         # 去标点后比较：短选项的「？」等共用标点会虚高相似度（掩盖换选项）
-        ratios = [SequenceMatcher(None, strip_punct(normalize(a)),
-                                  strip_punct(normalize(b))).ratio()
-                  for a, b in zip(prev, lines)]
+        def similarity(a, b):
+            left, right = strip_punct(option_spoken(a)), strip_punct(option_spoken(b))
+            if not left or not right:
+                return float(normalize(a) == normalize(b))
+            return SequenceMatcher(None, left, right).ratio()
+
+        ratios = [similarity(a, b) for a, b in zip(prev, lines)]
         return min(ratios) >= OPTION_LINE_RATIO and sum(ratios) / len(ratios) >= OPTION_PANEL_RATIO
 
     @staticmethod
@@ -547,40 +632,38 @@ class PlotReader():
         if not rows:
             logger.debug('选项几何筛选 0 行，直接确认点击')
             return
-        if all(not strip_punct(normalize(line)) for line in rows):
-            # 几何已通过但没有任何可读文字（纯标点/空行）：不比对剧本/长度，
-            # 直接确认放行点击；无可读内容故不朗读
-            logger.info('选项行无文字（纯标点/空行），跳过匹配直接确认点击')
-            self._last_option_panel = list(rows)
-            schedule.sleep(0.1)
-            return
-        forced = self._force_next
-        self._force_next = False
-        if not forced and self._same_option_panel(rows):
+        if self._same_option_panel(rows):
             # 同一面板仍在上屏：不重复朗读，但仍返回确认让调用方照常点击
             logger.debug('选项面板未变，跳过重复朗读')
             schedule.sleep(0.3)
             return
-        block = self._block_near_cursor()
+        # 含纯符号行时保留面板原始顺序，防止剧本匹配跳过它。
+        symbols = any(not self.has_text(OPTION_PREFIX_RE.sub('', line)) for line in rows)
+        block = None if symbols else self._block_near_cursor()
         authority = None
         if block is not None:
             matched = self._match_pages(rows, block.pages)
             if matched:
                 authority = [(speaker, spoken) for _, speaker, spoken in matched]
                 self._click_block = block     # 权威命中：点击后按序号跳转该分支
-        if authority is None:
+        if authority is None and not symbols:
             authority = self._option_authority(rows, len(bars))
         if authority:
             for speaker, spoken in authority:
-                signal.logText.emit(speaker, spoken.replace('\n', ''))
+                if self._screen_changed():
+                    return
+                _log_dialogue(speaker, spoken.replace('\n', ''))
                 self.read_option(speaker, spoken)
         else:
             # 权威对不上（锁定窗口有页但失配）、未锁定、或窗口无页：
             # 降级为 OCR 原文现场朗读，然后照常点击，避免"不读不点"卡住
             for line in rows:
-                signal.logText.emit('御主', line.replace('\n', ''))
+                if self._screen_changed():
+                    return
+                _log_dialogue('御主', line.replace('\n', ''))
                 spoken = OPTION_PREFIX_RE.sub('', line).strip()
-                self.read_option('御主', spoken or line)
+                if self.has_text(spoken):
+                    self.read_option('御主', spoken)
         self._last_option_panel = list(rows)
 
     def read_option(self, speaker, text):
@@ -619,6 +702,95 @@ class PlotReader():
         return 10.0 ** (gain_db / 20.0)
 
     async def edge_play(self, role, text, preset=None):
+        if self._watch is None:
+            return await self._play_line(role, text, preset)
+        # 手动快进不取消合成或播放。只有停止任务或退出听书才打断本句。
+        line = asyncio.create_task(self._play_line(role, text, preset))
+        try:
+            while not line.done():
+                done, _ = await asyncio.wait((line,), timeout=STOP_CHECK_INTERVAL)
+                if done:
+                    break
+                schedule.sleep(0)
+                if self._eisyou_active and eisyouStop.is_set():
+                    self._interrupted = True
+                    return
+            await line
+        except BaseException:
+            self._interrupted = True
+            raise
+        finally:
+            if not line.done():
+                line.cancel()
+                await asyncio.gather(line, return_exceptions=True)
+
+    @staticmethod
+    async def _synthesize(text, voice, rate):
+        communicate = Communicate(text=text, voice=voice, rate=rate, volume='+0%')
+        data = bytearray()
+        async for chunk in communicate.stream():
+            if chunk["type"] == "audio":
+                data += chunk["data"]
+        if not data:
+            raise ValueError("获取音频数据为空")
+        return bytes(data)
+
+    async def _prepare_next(self, current_text):
+        """只采一帧，不喂对齐器、不发日志、不改变当前句的点击决策。"""
+        frame = Detect()
+        if frame.isOption(refresh=False) or not frame.isDailogue(refresh=False):
+            return
+        regions = [(area, self._ink(frame, area)) for area, _ in self._watch[1]]
+        if not cv2.countNonZero(regions[-1][1]) or self._same_ink(regions, self._watch[1]):
+            return
+        name, text = self._dialogue_text(frame)
+        if not text.strip():
+            return
+        self._preview = preview = _Preview(regions, name, text)
+        if not self.has_text(text) or normalize(text) == normalize(current_text):
+            return
+        with self.voice_lock:
+            _, key = self._resolve_voice(name)
+        voice = ALLVOICE.get(key, ALLVOICE[DEFAULT_VOICE_KEY])
+        rate = format_rate(self.rate)
+        if self._engine_ready() and self._engine.has_audio_or_pending(voice, self.rate, text):
+            return
+        preview.audio = (voice, rate, await self._synthesize(text, voice, rate))
+
+    def _preview_preset(self, preview, speaker, text, preset):
+        if not preview or not preview.audio or (preset and preset[2] is not None):
+            return preset
+        voice, rate, data = preview.audio
+        if text != preview.text or rate != format_rate(self.rate):
+            return preset
+        if voice != (preset[1] if preset else self.get_or_assign_voice(speaker)):
+            return preset
+        if preset:
+            self._store_audio(preset[0], data)
+        return (preset[0] if preset else None, voice, data)
+
+    async def _wait_playback(self, stream, duration, text):
+        # 只有当前音频仍在播时才做准备，结束时不等待未完成的网络合成。
+        loop = asyncio.get_running_loop()
+        when = loop.time() + max(0.2, duration - LOOKAHEAD_SECONDS)
+        ahead = None
+        try:
+            while stream.active:
+                if not self._watch[0] and ahead is None and loop.time() >= when:
+                    ahead = asyncio.create_task(self._prepare_next(text))
+                await asyncio.sleep(0.02)
+        except asyncio.CancelledError:
+            stream.abort()
+            raise
+        finally:
+            if ahead is not None:
+                if not ahead.done():
+                    ahead.cancel()
+                result, = await asyncio.gather(ahead, return_exceptions=True)
+                if isinstance(result, Exception):
+                    logger.debug(f'单句前瞻不可用，回退到现场识别: {result}')
+
+    async def _play_line(self, role, text, preset=None):
         """执行语音合成和播放；preset=(key, voice, bytes|None) 走缓存链路（§16.6）
 
         合成语速取当前配置值（入缓存 key），音量恒为 '+0%'：音量不进 key，
@@ -639,15 +811,8 @@ class PlotReader():
                     else:
                         # UNLOCKED 现状路径：不入缓存（避免 OCR 误识污染持久缓存）
                         voice = self.get_or_assign_voice(role)
-                    communicate = Communicate(text=text, voice=voice,
-                                              rate=rate, volume='+0%')
-                    audio_bytes = bytearray()
-                    async for chunk in communicate.stream():
-                        if chunk["type"] == "audio":
-                            audio_bytes += chunk["data"]
-                    if not audio_bytes:
-                        raise Exception("获取音频数据为空")
-                    # 回填缓存（§16.6）；打断丢弃播放前也先入库
+                    audio_bytes = await self._synthesize(text, voice, rate)
+                    # 合成成功后回填缓存
                     if backfill:
                         self._store_audio(key, bytes(audio_bytes))
                 # 停止请求可能发生在合成期间：仅 eisyou 朗读路径响应，不播放该句
@@ -658,10 +823,18 @@ class PlotReader():
                     data, samplerate = sf.read(f, dtype='float32')
                     gain = 2 * self.amplitude_map_logarithmic(self.volume)
                     sd.play(data * gain, samplerate)
-                    sd.wait()
+                    if self._watch is None:
+                        sd.wait()
+                    else:
+                        try:
+                            stream = sd.get_stream()
+                            await self._wait_playback(stream, len(data) / samplerate, text)
+                        finally:
+                            sd.stop()
                 schedule.sleep(0)
                 break
             except ScriptStop:
+                self._interrupted = True
                 return
             except Exception as e:
                 retry_count += 1
@@ -669,7 +842,7 @@ class PlotReader():
                 if retry_count >= max_retries:
                     logger.error(f"语音合成或播放失败，已达最大重试次数 {max_retries}: {str(e)}")
                     return
-                schedule.sleep(0.1)  
+                await asyncio.sleep(0.1)
 
     def _resolve_voice(self, role):
         """角色 → (纠错后角色名, 音色键)；不写盘（供锁定批量与朗读路径共用）"""

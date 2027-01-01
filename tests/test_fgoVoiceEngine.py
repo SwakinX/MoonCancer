@@ -95,6 +95,37 @@ class TestPrefetch(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.engine, self.session = make_engine(self._tmp.name)
 
+    def test_fast_forward_replaces_pending_prefetch(self):
+        started, release, done = threading.Event(), threading.Event(), threading.Event()
+        calls = []
+
+        def prepare(sid, page, master):
+            calls.append(page)
+            if page == 0:
+                started.set()
+                release.wait(3)
+            else:
+                done.set()
+
+        self.engine.ensure_section = prepare
+        try:
+            self.engine.request_section(SID, 0, '御主')
+            self.assertTrue(started.wait(2))
+            self.engine.request_section(SID, 3, '御主')
+            self.engine.request_section(SID, 7, '御主')
+            release.set()
+            self.assertTrue(done.wait(2))
+            self.assertEqual(calls, [0, 7])
+        finally:
+            release.set()
+            self.engine.close()
+
+    def test_symbol_pages_never_enqueued(self):
+        for option, text in [(False, '……？！'), (True, '？1：……')]:
+            page = SimpleNamespace(text=text, is_option=option)
+            self.assertEqual(self.engine._enqueue_page(page, SimpleNamespace(master_name='御主')), 0)
+        self.assertTrue(self.engine._queue.empty())
+
     def test_ensure_section_synth_and_reuse(self):
         """锁定确认 → 顺序推进至选项块：入队正文+全部选项文本即停；再次确认零入队"""
         queued = self.engine.ensure_section(SID, 1)
@@ -287,6 +318,48 @@ class TestRegionResolve(unittest.TestCase):
     def tearDown(self):
         self.reader._aligner = None
         self.reader._engine = None
+        self.reader._voice_ctx = None
+
+    def test_voice_logging_follows_launch_context_even_in_same_region(self):
+        import io
+        import logging
+        from common.logger import CommonLogFilter, ContextMatchFilter, ContextTagFilter
+        from scripts.task.context import TaskContext, run_in_ctx
+        from scripts.voice import tts
+
+        outputs = {}
+        for name in ('', '活动', '小号'):
+            outputs[name] = io.StringIO()
+            handler = logging.StreamHandler(outputs[name])
+            handler.addFilter(ContextTagFilter())
+            handler.addFilter(ContextMatchFilter(name) if name else CommonLogFilter())
+            logging.root.addHandler(handler)
+            self.addCleanup(logging.root.removeHandler, handler)
+
+        def exercise():
+            aligner = self.reader._get_aligner()
+            engine = self.reader._engine
+            tts._log_dialogue('观测装置', '测试台词')
+            with patch.object(aligner, '_job_loop', lambda: tts.logger.info('测试检索')), \
+                    patch.object(engine, '_work', lambda: tts.logger.info('测试合成')):
+                aligner._ensure_job_worker()
+                engine._ensure_worker()
+                aligner._job_thread.join(2)
+                engine._thread.join(2)
+            return aligner
+
+        with patch.object(tts, 'signal', Mock()), patch.object(
+                tts, 'cfg_proxy', SimpleNamespace(region=SimpleNamespace(value='CN'))):
+            previous = None
+            for name in ('活动', '小号'):
+                ctx = object.__new__(TaskContext)
+                ctx.name = name
+                current = run_in_ctx(ctx, exercise)()
+                self.assertIsNot(current, previous)
+                previous = current
+        for name, output in outputs.items():
+            for message in ('观测装置: 测试台词', '测试检索', '测试合成'):
+                self.assertEqual(output.getvalue().count(message), int(bool(name)), name)
 
     def test_aligner_region_from_cfg_proxy(self):
         from unittest.mock import patch
@@ -364,7 +437,7 @@ class TestDialogueDedup(unittest.TestCase):
         self.assertEqual(len(self.aligns), 1)
         self.reader.detectDailogue()                      # 屏幕未翻页
         self.assertEqual(len(self.reads), 1)              # 不重复朗读
-        self.assertEqual(self.sleeps, [0.3])              # 略等翻页动画
+        self.assertEqual(self.sleeps, [0.1])              # 略等翻页动画
         self.assertEqual(len(self.aligns), 1)             # 对齐器也不重复喂
 
     def test_advance_then_read_next(self):
@@ -385,6 +458,15 @@ class TestDialogueDedup(unittest.TestCase):
         self.state['txt'] = '第一句台词内容'
         self.reader.detectDailogue()
         self.assertEqual(len(self.reads), 3)
+
+    def test_symbol_options_logged_in_order_without_audio(self):
+        self.state['lines'] = ['？1：……', '？2：出发']
+        with patch('scripts.voice.tts.signal') as signal:
+            self.reader.detectOption()
+            self.reader.detectOption()
+            self.assertEqual([call.args for call in signal.logText.emit.call_args_list],
+                             [('御主', '？1：……'), ('御主', '？2：出发')])
+        self.assertEqual(self.reads, [('御主', '出发')])
 
     def test_multi_line_options_all_read(self):
         """多行选项逐行都读，且剥离 ？n： 编号前缀（真机回归）"""
@@ -606,8 +688,8 @@ class TestDedupKey(unittest.TestCase):
         self.reader.detectDailogue()
         self.assertEqual(self.reads, [('玛修', '同一句台词'), ('达芬奇', '同一句台词')])
 
-    def test_locked_page_key_and_force(self):
-        """锁定：页号去重（同屏跳过）；force 自愈时同页也重读（同文本下一页）"""
+    def test_locked_page_never_advances_on_timeout(self):
+        """锁定：页号去重（同屏跳过）；未翻页时不能按游标强行推进"""
         from types import SimpleNamespace
         from unittest.mock import Mock
         page = SimpleNamespace(index=3, speaker='玛修', text='权威台词')
@@ -615,7 +697,7 @@ class TestDedupKey(unittest.TestCase):
                               jumped=False, locked_now=False, progress=(4, 9),
                               unlocked_now=False)
         fake = SimpleNamespace(option_pages=lambda: [], mark_page_read=Mock(),
-                               is_locked=True, force_step=lambda step: res)
+                               is_locked=True)
         fake.peek_same_page = lambda norm: fake.mark_page_read.call_count > 0  # 已读才同屏
         self.reader._aligner = fake
         self.reader._engine = SimpleNamespace()
@@ -626,9 +708,8 @@ class TestDedupKey(unittest.TestCase):
             fake.mark_page_read.assert_called_once_with('S', 3)
             self.reader.detectDailogue()              # 同屏（peek True）→ 跳过
             self.assertEqual(len(self.reads), 1)
-            self.reader._force_next = True            # 切句超时自愈：同页重读
             self.reader.detectDailogue()
-            self.assertEqual(len(self.reads), 2)
+            self.assertEqual(len(self.reads), 1)
         finally:
             self.reader._aligner = None
             self.reader._engine = None
@@ -699,6 +780,16 @@ class TestLogTextSingleLine(unittest.TestCase):
         self.assertEqual(self.emits, [('玛修', '第一行第二行')])      # 记录单行
         self.assertEqual(self.reads, [('玛修', '第一行\n第二行')])   # 朗读文本不变
 
+    def test_punctuation_is_logged_once_per_distinct_line_without_alignment(self):
+        align = Mock()
+        self.override('_align', align)
+        for text in ('……', '……', '？！', '   ', '——'):
+            self.state['txt'] = text
+            self.reader.detectDailogue()
+        self.assertEqual(self.emits, [('玛修', '……'), ('玛修', '？！'), ('玛修', '——')])
+        self.assertEqual(self.reads, [])
+        align.assert_not_called()
+
     def test_ocr_fallback_newline_removed_from_log(self):
         self.override('_align', lambda name, txt: None)
         self.reader.detectDailogue()
@@ -741,6 +832,8 @@ class TestOptionLoopLiveness(unittest.TestCase):
                 return self.dialogue
 
             def __init__(self):
+                import numpy as np
+                self.im = np.zeros((720, 1280, 3), dtype=np.uint8)
                 self.ocr_calls = 0
 
             def optionBars(self, refresh=False):
@@ -776,7 +869,7 @@ class TestOptionLoopLiveness(unittest.TestCase):
             self.reader.readDialogue()
 
     def test_confirmed_option_fixed_double_tap(self):
-        """确认选项后固定点击两次；不做消失判定、不重试"""
+        """选项面板仍显示时补第二次点击"""
         self.override('detectOption', Mock(return_value=True))
         self._run(1)
         self.reader.detectOption.assert_called_once()
@@ -789,14 +882,20 @@ class TestOptionLoopLiveness(unittest.TestCase):
         self.assertEqual(self.reads, [])
         self.assertEqual(self.detect.ocr_calls, 0)          # 快路径省掉整带 OCR
 
-    def test_dialogue_reads_alongside_empty_option_bars(self):
-        """无高亮条已确认点击后遇到对话框：对话框分支照常朗读/推进"""
+    def test_option_never_reads_old_dialogue_frame(self):
         self.override('detectDailogue', Mock())
-        self.override('_wait_text_change', Mock(return_value=None))
         self.detect.dialogue = True
-        self._run(1)
-        self.reader.detectDailogue.assert_called_once()
-        self.assertEqual(len(self.touches), 3)              # 2 次选项点击 + 1 次对话推进
+        self._run()
+        self.reader.detectDailogue.assert_not_called()
+        self.assertEqual(len(self.touches), 2)
+
+    def test_no_second_tap_after_option_panel_disappears(self):
+        def advance(pos, dur):
+            self.touches.append(pos)
+            self.detect.option = False
+        self.dev.touch = advance
+        self._run()
+        self.assertEqual(len(self.touches), 1)
 
 
 class TestOptionPanelFrameRegression(unittest.TestCase):
@@ -834,7 +933,6 @@ class TestOptionPanelFrameRegression(unittest.TestCase):
         self.reader = PlotReader.get_instance()
         self.reader.reset_read_state()
         self.reader._engine = None
-        self.reader._force_next = False
         self.reads = []
         self.reader.read_option = lambda speaker, text: self.reads.append((speaker, text))
 
@@ -1207,6 +1305,258 @@ class TestProgressSignal(unittest.TestCase):
             self.reader._update_progress((0, 0))     # 仍不刷
         self.assertEqual([c.args[0] for c in emit.call_args_list],
                          ['57/80 页', '58/80 页', '--/-- 页'])
+
+
+class TestManualAdvance(unittest.TestCase):
+    """完整读屏路径，用内存画面和假音频模拟用户在不同时间点翻页。"""
+
+    def setUp(self):
+        import asyncio
+        import numpy as np
+        from scripts.voice import tts
+
+        self.tts = tts
+        reader = self.reader = object.__new__(tts.PlotReader)
+        reader._aligner = reader._engine = None
+        reader._eisyou_active = False
+        reader.rate, reader.volume = 0, 5
+        reader.loop = asyncio.new_event_loop()
+        self.addCleanup(reader.loop.close)
+        reader.reset_read_state()
+        reader._device = Mock(return_value=Mock())
+        reader._align = Mock(return_value=None)
+        reader.get_or_assign_voice = Mock(return_value='voice')
+        self.page = 0
+        self.visible = True
+        self.spoken = []
+        self.stream = SimpleNamespace(active=False, abort=Mock())
+        self.audio = Mock()
+        self.audio.get_stream.return_value = self.stream
+        self.audio.stop.side_effect = lambda: setattr(self.stream, 'active', False)
+
+        def frame():
+            index = self.page
+            im = np.zeros((720, 1280, 3), dtype=np.uint8)
+            x = 60 + 60 * index
+            im[580:605, x:x+30] = 255
+            return SimpleNamespace(im=im, isOption=lambda refresh: False,
+                                   isDailogue=lambda refresh: self.visible,
+                                   _ocrSingleText=lambda *a, **k: '角色' + str(index),
+                                   _ocrText=lambda *a, **k: '台词' + str(index))
+
+        async def synth(**kwargs):
+            self.spoken.append(kwargs['text'])
+            yield {'type': 'audio', 'data': b'audio'}
+
+        for key, obj in dict(Detect=frame, schedule=Mock(), signal=Mock(), sd=self.audio,
+                             sf=SimpleNamespace(read=lambda *a, **k: (np.zeros(8), 24000)),
+                             Communicate=lambda **kw: SimpleNamespace(stream=lambda: synth(**kw))).items():
+            mock = patch.object(tts, key, obj)
+            mock.start()
+            self.addCleanup(mock.stop)
+
+    def _moving_background(self):
+        original = self.tts.Detect
+        positions = iter(range(400, 1100, 50))
+
+        def frame():
+            result = original()
+            x = next(positions)
+            result.im[620:645, x:x+30] = 255
+            return result
+
+        return patch.object(self.tts, 'Detect', frame)
+
+    def test_moving_background_advances_same_line_once(self):
+        with self._moving_background():
+            self.reader.readDialogue()
+        self.reader._device().touch.assert_called_once_with((0.1, 0.5), 100)
+        self.reader._align.assert_called_once()
+        self.tts.signal.logText.emit.assert_called_once()
+        self.assertEqual(self.spoken, ['台词0'])
+
+    def test_manual_skip_during_confirmation_blocks_tap(self):
+        original = self.reader._dialogue_text
+        def recognize(frame):
+            result = original(frame)
+            if self.spoken:
+                self.page = 2
+            return result
+        with self._moving_background(), patch.object(self.reader, '_dialogue_text', recognize):
+            self.reader.readDialogue()
+        self.reader._device().touch.assert_not_called()
+        self.reader.readDialogue()
+        self.assertEqual(self.spoken, ['台词0', '台词2'])
+
+    def test_option_during_confirmation_blocks_tap(self):
+        original = self.tts.Detect
+        option = original()
+        option.isOption = lambda refresh: (640, 300)
+        changed = original()
+        changed.im[620:645, 400:430] = 255
+        with patch.object(self.tts, 'Detect', side_effect=[original(), changed, option]):
+            self.reader.readDialogue()
+        self.reader._device().touch.assert_not_called()
+
+    def _advance_near_end(self, next_page):
+        self.reader.voice_lock = threading.Lock()
+        self.reader._resolve_voice = Mock(return_value=('角色', self.tts.DEFAULT_VOICE_KEY))
+        self.reader.get_or_assign_voice.return_value = self.tts.ALLVOICE[self.tts.DEFAULT_VOICE_KEY]
+
+        def advance(*args):
+            self.stream.active = True
+            self.page = next_page
+            self.reader.loop.call_later(0.35, setattr, self.stream, 'active', False)
+        self.audio.play.side_effect = advance
+        self.reader.readDialogue()
+        self.audio.play.side_effect = None
+        self.reader._device().touch.assert_not_called()
+        self.assertEqual(self.tts.signal.logText.emit.call_count, 1)
+        self.reader._align.assert_called_once_with('角色0', '台词0')
+
+    def test_preview_reuses_ocr_and_audio_only_after_confirmation(self):
+        with patch.object(self.reader, '_dialogue_text', wraps=self.reader._dialogue_text) as ocr:
+            self._advance_near_end(3)
+            self.assertEqual(self.spoken, ['台词0', '台词3'])
+            self.assertEqual(self.audio.play.call_count, 1)
+            self.reader.readDialogue()
+            self.assertEqual(ocr.call_count, 2)
+        self.assertEqual(self.spoken, ['台词0', '台词3'])
+        self.assertEqual(self.audio.play.call_count, 2)
+        self.tts.signal.logText.emit.assert_called_with('角色3', '台词3')
+        self.assertIsNone(self.reader._preview)
+
+    def test_stale_preview_is_not_logged_or_played(self):
+        self._advance_near_end(3)
+        self.page = 7
+        self.reader.readDialogue()
+        self.assertEqual(self.spoken, ['台词0', '台词3', '台词7'])
+        self.assertEqual(self.audio.play.call_count, 2)
+        self.assertEqual([c.args for c in self.tts.signal.logText.emit.call_args_list],
+                         [('角色0', '台词0'), ('角色7', '台词7')])
+
+    def test_rate_change_discards_preview_audio(self):
+        self._advance_near_end(3)
+        self.reader.rate = 20
+        self.reader.readDialogue()
+        self.assertEqual(self.spoken, ['台词0', '台词3', '台词3'])
+
+    def test_pending_synthesis_is_not_awaited_at_end(self):
+        import asyncio
+        original = self.reader._synthesize
+        async def slow(text, voice, rate):
+            if text == '台词3':
+                await asyncio.sleep(3)
+            return await original(text, voice, rate)
+        with patch.object(self.reader, '_synthesize', slow):
+            start = time.monotonic()
+            self._advance_near_end(3)
+            self.assertLess(time.monotonic() - start, 2)
+            self.assertIsNone(self.reader._preview.audio)
+        self.reader.readDialogue()
+        self.assertEqual(self.spoken, ['台词0', '台词3'])
+
+    def test_skip_during_synthesis_does_not_starve_playback(self):
+        import asyncio
+
+        async def slow():
+            for index in (1, 2, 3):
+                self.page = index
+                await asyncio.sleep(0.05)
+            yield {'type': 'audio', 'data': b'first'}
+
+        with patch.object(self.tts, 'Communicate', lambda **kw: SimpleNamespace(stream=slow)):
+            self.reader.readDialogue()
+        self.audio.play.assert_called_once()
+        self.reader._device().touch.assert_not_called()
+        self.reader.readDialogue()
+        self.assertEqual(self.spoken, ['台词3'])
+        self.reader._align.assert_called_with('角色3', '台词3')
+        self.assertEqual(self.audio.play.call_count, 2)
+        self.reader._device().touch.assert_called_once()
+
+    def test_continuous_skip_finishes_each_line_then_reads_latest(self):
+        finished = []
+
+        def finish():
+            self.stream.active = False
+            finished.append(self.page)
+
+        def skip(*args):
+            self.stream.active = True
+            for offset in range(1, 6):
+                self.reader.loop.call_later(offset * 0.03, setattr, self, 'page', self.page + offset)
+            self.reader.loop.call_later(0.18, finish)
+
+        self.audio.play.side_effect = skip
+        self.reader.readDialogue()
+        self.reader.readDialogue()
+        self.assertEqual(finished, [5, 10])
+        self.stream.abort.assert_not_called()
+        self.reader._device().touch.assert_not_called()
+        self.audio.play.side_effect = None
+        self.reader.readDialogue()
+        self.assertEqual(self.spoken, ['台词0', '台词5', '台词10'])
+        self.reader._device().touch.assert_called_once()
+
+    def test_explicit_stop_still_aborts_playback(self):
+        stop = threading.Event()
+        self.reader._eisyou_active = True
+
+        def stop_playing(*args):
+            self.stream.active = True
+            stop.set()
+            self.reader.loop.call_later(1, setattr, self.stream, 'active', False)
+
+        self.audio.play.side_effect = stop_playing
+        with patch.object(self.tts, 'eisyouStop', stop):
+            self.reader.readDialogue()
+        self.stream.abort.assert_called_once()
+        self.reader._device().touch.assert_not_called()
+
+    def test_transient_dialogue_marker_does_not_repeat(self):
+        self.audio.stop.side_effect = lambda: setattr(self, 'visible', False)
+        self.reader.readDialogue()
+        self.reader._device().touch.assert_not_called()
+        self.reader.readDialogue()
+        self.visible = True
+        self.reader.readDialogue()
+        self.assertEqual(self.spoken, ['台词0'])
+
+    def test_skip_after_playback_suppresses_automatic_tap(self):
+        self.audio.stop.side_effect = lambda: setattr(self, 'page', 2)
+        self.reader.readDialogue()
+        self.reader._device().touch.assert_not_called()
+        self.reader.readDialogue()
+        self.assertEqual(self.spoken, ['台词0', '台词2'])
+        self.reader._device().touch.assert_called_once()
+
+
+    def test_skip_during_alignment_keeps_snapshot_and_skips_tap(self):
+        self.reader._align.side_effect = lambda *args: setattr(self, 'page', 4)
+        self.reader.readDialogue()
+        self.assertEqual(self.spoken, ['台词0'])
+        self.reader._device().touch.assert_not_called()
+        self.reader.readDialogue()
+        self.assertEqual(self.spoken, ['台词0', '台词4'])
+
+    def test_cached_audio_completes_without_extra_tap(self):
+        from scripts.voice.aligner import AlignResult
+        script = parse_script(SID, RAW)
+        self.reader._align.return_value = AlignResult(
+            locked=True, script_id=SID, page=script.pages[0], speaker='玛修', progress=(1, 9))
+        self.reader._preset_audio = Mock(return_value=('cached', 'voice', b'cached'))
+        self.reader._update_progress = Mock()
+        def skip(*args):
+            self.stream.active = True
+            self.page = 1
+            self.reader.loop.call_later(0.16, setattr, self.stream, 'active', False)
+        self.audio.play.side_effect = skip
+        self.reader.readDialogue()
+        self.audio.play.assert_called_once()
+        self.stream.abort.assert_not_called()
+        self.assertEqual(self.spoken, [])
+        self.reader._device().touch.assert_not_called()
 
 
 if __name__ == '__main__':

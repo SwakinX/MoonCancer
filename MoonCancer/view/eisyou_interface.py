@@ -217,8 +217,6 @@ class eisyou_interface(ScrollArea):
         cfgGUI.set(cfgGUI.gender, '女' if index == 1 else '男')
 
     def add_log_entry(self, role, text):
-        logger = get_logger('Eisyou')
-        logger.info(f"{role}: {text}")
         self.TextRecord.appendPlainText(f"{role}: {text}")
         self.TextRecord.verticalScrollBar().setValue(self.TextRecord.verticalScrollBar().maximum())
         self.TextRecord.update()

@@ -112,6 +112,16 @@ class TestParseScript(unittest.TestCase):
         self.assertEqual(ps.pages[0].speaker, MASTER)
         self.assertEqual(ps.pages[1].speaker, NARRATOR)
 
+    def test_player_speaker_placeholder_with_prefix(self):
+        """＠[%1]／＠A：[%1]（带前缀的玩家名占位）→ 御主，不残留 A：/哨兵"""
+        ps = parse_script('x', '＠[%1]\n玩家台词\n＠A：[%1]\n带前缀的玩家台词')
+        self.assertEqual([p.speaker for p in ps.pages], [MASTER, MASTER])
+
+    def test_speaker_display_prefix_stripped(self):
+        """说话人显示前缀（I：/E：等）去掉后再归并"""
+        ps = parse_script('x', '＠I：玛修\n你好\n＠E：孩子们\n嗯\n＠I：\n无名台词')
+        self.assertEqual([p.speaker for p in ps.pages], ['玛修', '孩子们', NARRATOR])
+
     def test_empty_and_malformed(self):
         self.assertEqual(parse_script('x', '').pages, [])
         ps = parse_script('x', '未闭合[tag 文本')
@@ -222,9 +232,9 @@ class TestFullwidthAlnum(unittest.TestCase):
         self.assertIn('AI', ps.stream)
         self.assertEqual(normalize(ps.pages[0].text), 'AI被创造出来基本都是为了某种职责。123')
 
-    def test_manifest_version_7(self):
-        self.assertEqual(parse_script('x', self.SAMPLE).to_manifest()['version'], 7)
-        self.assertEqual(MANIFEST_VERSION, 7)
+    def test_manifest_version_8(self):
+        self.assertEqual(parse_script('x', self.SAMPLE).to_manifest()['version'], 8)
+        self.assertEqual(MANIFEST_VERSION, 8)
 
 
 INLINE_SAMPLE = '''＄t

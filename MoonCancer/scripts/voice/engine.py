@@ -27,6 +27,7 @@ from edge_tts import Communicate
 from scripts.voice.atlas import AtlasClient, AtlasUnavailable
 from scripts.voice.script_parser import atomic_write_bytes
 from common.logger import get_logger
+from scripts.voice import voice_worker
 from scripts.voice.script_parser import normalize, option_spoken, render_master
 
 logger = get_logger('fgoVoiceEngine')
@@ -68,6 +69,8 @@ class VoiceEngine:
         self._mem: Dict[str, bytes] = {}   # 热缓存（磁盘为唯一事实源，§16.8）
         self._queue: 'queue_mod.Queue[Tuple[str, str, str, int]]' = queue_mod.Queue()
         self._queued: Set[str] = set()     # 在队/在合成的 key（防重复入队）
+        self._pending_section = None
+        self._request_lock = threading.Lock()
         self._section_id: str = ''         # 当前预合成剧本
         self._ensured: Set[EnsureCtx] = set()   # 已确认的预合成上下文（去重）
         self._selected: Dict[int, int] = {}   # 已确认分支：块序号 → 选中正文序号（跳过其余分支）
@@ -80,6 +83,10 @@ class VoiceEngine:
         self._shutdown.set()
 
     # ---- 播放路径（朗读线程调用）----
+
+    def has_audio_or_pending(self, voice: str, rate: int, text: str) -> bool:
+        key = audio_key(voice, rate, text)
+        return key in self._queued or self._cached(key)
 
     def get_audio(self, speaker: str, text: str) -> Tuple[str, str, Optional[bytes]]:
         """缓存查找；未命中返回 (key, voice, None)，调用方同步合成后 store 回填"""
@@ -102,6 +109,14 @@ class VoiceEngine:
 
     # ---- 预合成（§16.6）----
 
+    def request_section(self, script_id, from_page, master_name):
+        """朗读线程只交接最新位置，剧本加载和跨本下载不阻塞播放。"""
+        with self._request_lock:
+            self._pending_section = (script_id, from_page, master_name)
+            self._ensure_worker()
+            if self._queue.empty():
+                self._queue.put(('', '', '', 0))  # 唤醒空闲 worker
+
     def ensure_section(self, script_id: str, from_page: int,
                        master_name: str = '御主') -> int:
         """锁定确认（含扩窗重确认）后续建整节缓存；返回本次入队页数
@@ -119,6 +134,7 @@ class VoiceEngine:
             if self._section_id != script_id:      # 换剧本：丢弃旧节队列
                 self._drain()
                 self._section_id = script_id
+                self._selected.clear()
                 self._ensured.clear()
             ctx = EnsureCtx(script_id, from_page, master_name, rate, script.gender)
             if ctx in self._ensured:
@@ -207,6 +223,8 @@ class VoiceEngine:
         """单页入队（选项页按读白文本剥编号）：key 必须与播放路径一致"""
         text = option_spoken(page.text) if page.is_option else page.text
         text = render_master(text, ctx.master_name)
+        if not any(c.isalnum() for c in text):
+            return 0
         voice = self._resolver(page.speaker)
         key = audio_key(voice, ctx.rate, text)
         if key in self._queued or self._mem.get(key) or self._disk_exists(key):
@@ -219,15 +237,30 @@ class VoiceEngine:
         """懒启动常驻合成线程（守护线程，随进程退出）"""
         if self._thread is not None and self._thread.is_alive():
             return
-        self._thread = threading.Thread(target=self._work, daemon=True,
-                                        name='VoicePrefetch')
+        self._thread = voice_worker(self._work, 'VoicePrefetch')
         self._thread.start()
 
     def _work(self) -> None:
         while not self._shutdown.is_set():
+            # 取最新请求优先于音频队列，即使换本清队列时唤醒标记也被清掉。
+            with self._request_lock:
+                request, self._pending_section = self._pending_section, None
+            if request is not None:
+                with self._lock:
+                    self._drain()
+                    self._ensured.clear()
+                    self._selected.clear()
+                if not self._stop.is_set():
+                    try:
+                        self.ensure_section(*request)
+                    except Exception as e:
+                        logger.warning(f'预合成调度异常: {e}')
+                continue
             try:
                 key, text, voice, rate = self._queue.get(timeout=WORKER_POLL)
             except queue_mod.Empty:
+                continue
+            if not key:
                 continue
             if self._stop.is_set():
                 # 打断（§16.6）：停止合成、丢弃剩余队列
