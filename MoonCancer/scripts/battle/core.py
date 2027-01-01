@@ -366,8 +366,6 @@ class Battle(metaclass=log_meta(logger)):
                 # 默认操作: 保持活跃
                 # device.press('\xBB')
             if not self.battleProc(): return None
-            self.battleCount -=1
-            self.report_progress()
             logger.info(f'剩余战斗数：{self.battleCount}')
             notify_set_content(QCoreApplication.translate('fgoCore', '剩余战斗数：{}').format(self.battleCount), None)
             self.ce.clean_all_address()
@@ -737,6 +735,15 @@ class Battle(metaclass=log_meta(logger)):
             if time.time() > deadline:
                 logger.error(f'restart_fgo thread not finished within {timeout}s, resume battle process')
                 return
+    def _finish_battle(self, *, bond_full=False):
+        """结算即计一场，是否继续出击另行判断。"""
+        self.battleCount -= 1
+        self.report_progress()
+        if bond_full:
+            logger.warning("有从者羁绊已满，停止")
+            return None
+        return True
+
     def battleProc(self):
         """执行战斗流程主循环
         返回:
@@ -777,16 +784,16 @@ class Battle(metaclass=log_meta(logger)):
                 # self.material = Detect(.4).getMaterial()
                 schedule.sleep(1)
                 if isinstance(res:= Detect().getKizunaLevel(), int) and 15>=res>=10:
-                    return logger.warning("有从者羁绊已满，停止")
+                    return self._finish_battle(bond_full=True)
                 while not Detect().isNext():
                     current_device().perform('\xBE',(500,))
-                    if Detect.cache.isMenu():return True
+                    if Detect.cache.isMenu():return self._finish_battle()
                     if Detect.cache.isSpecialDropSuspended():
                         self.drop +=1
-                        return logger.warning("有从者羁绊已满，停止")  # 羁绊已满，不能继续
+                        return self._finish_battle(bond_full=True)
                     # 前面羁绊没满，后面的满了
                     if isinstance(res:= Detect().getKizunaLevel(), int) and 15>=res>=10:
-                        return logger.warning("有从者羁绊已满，停止")
+                        return self._finish_battle(bond_full=True)
                 if ep := Detect.cache.getEventPoint():
                     logger.info(f'当前活动点：{ep}')
                     pont = int(self.cfg.eventPoints.value)
@@ -797,9 +804,9 @@ class Battle(metaclass=log_meta(logger)):
                     Detect.cache.save(os.path.join(log_dir, "SpecialDrop"))
                     self.drop +=1
                 current_device().perform('\xBF'*3,(800,)*3)
-                return True  # 返回战斗成功完成
+                return self._finish_battle()
             if Detect.cache.isBattleDefeated():return logger.warning("战斗失败")
-            if Detect.cache.isMenu():return True
+            if Detect.cache.isMenu():return self._finish_battle()
             schedule.sleep(1)
             if get_current_task() == TaskType.MAIN.value: skip_plot(self.cfg)
     def retry(self,func):
@@ -975,8 +982,6 @@ class Main(Battle):
 
             if self.battleProc() is None:
                 return None  # 羁绊已满等，不能继续
-            self.battleCount -= 1  # 每完成一场战斗减1，与Battle保持一致
-            self.report_progress()
             notify_set_content(QCoreApplication.translate('fgoCore', '已过关卡数：{}').format(self.battleAmount - self.battleCount), None)
             self.ce.clean_all_address()
             if self.continuousBattle(): continue

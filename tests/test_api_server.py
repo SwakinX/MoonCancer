@@ -179,6 +179,17 @@ def test_state_gate(tool):
             invoke.assert_called_once_with(tool, cfg='A')
 
 
+def test_targeted_status_rejects_corrupt_config(monkeypatch, tmp_path):
+    from common import config
+    monkeypatch.setattr(config, 'config_dir', str(tmp_path))
+    (tmp_path / 'A').mkdir()
+    (tmp_path / 'A' / 'config.json').write_text('{', encoding='utf-8')
+    monkeypatch.setattr(server, '_config_names', lambda: ['A'])
+    monkeypatch.setattr(server, '_get_context', lambda name: None)
+    with pytest.raises(ApiError, match='无法读取配置'):
+        server._configs_snapshot('A')
+
+
 def test_targeted_status_does_not_probe_other_instances(monkeypatch):
     from scripts.task import context
     cfg = types.SimpleNamespace(**{s.attr: types.SimpleNamespace(value=1) for s in server.plans.FIELD_SPECS})
@@ -187,7 +198,7 @@ def test_targeted_status_does_not_probe_other_instances(monkeypatch):
     target = types.SimpleNamespace(name='小号', cfg=cfg, is_running=False, device=None, fuse=None)
     peer = types.SimpleNamespace(name='日常', cfg=cfg, is_running=True)
     from common import config
-    monkeypatch.setattr(config, 'build_config', lambda _: cfg)
+    monkeypatch.setattr(config, 'build_config', lambda _, *, strict: cfg)
     monkeypatch.setattr(context, 'all_contexts', lambda: [target, peer])
     monkeypatch.setattr(server, '_config_names', lambda: ['小号', '日常'])
     monkeypatch.setattr(server, '_pending_dialog', lambda _: None)
@@ -234,6 +245,31 @@ def test_battle_summary_is_per_run(kind, code, expected, monkeypatch):
     assert (result['status'] == 'completed') == (expected == 'AP_EXHAUSTED')
     ctx.run = None
     assert confirm._terminal_payload(ctx, run)['summary']['ap_after'] == 7
+
+
+@pytest.mark.parametrize('settled,bond,expected', [(True, 15, 1), (True, 9, 1), (False, 9, 0)])
+def test_count_settled_battle_even_when_bond_full(settled, bond, expected):
+    from scripts.battle import core
+    from unittest.mock import Mock
+
+    battle = object.__new__(core.Battle)
+    battle.servantCount = battle.battleAmount = battle.battleCount = 1
+    battle.drop = battle._reported_battles = battle._reported_drops = 0
+    battle.summary = {'battles_completed': 0}
+    battle.checkCrash = Mock()
+    frame = Mock()
+    frame.isTurnBegin.return_value = frame.isSpecialDropRainbowBox.return_value = False
+    frame.isBattleFinished.return_value = frame.isNext.return_value = settled
+    frame.isCompleteDirectly.return_value = frame.getEventPoint.return_value = False
+    frame.isBattleDefeated.return_value = not settled
+    frame.getKizunaLevel.return_value = bond
+    with patch.object(core, 'Detect', return_value=frame, cache=frame), patch.object(core, 'schedule'), \
+            patch.object(core, 'notify_set_content'), patch.object(core, 'update_battle_result') as report, \
+            patch.object(core, 'current_device'):
+        assert battle.battleProc() is (True if settled and bond < 10 else None)
+        battle.report_progress()
+        assert report.call_count == expected
+    assert battle.summary['battles_completed'] == expected
 
 
 def test_battle_progress_and_natural_ap_stop(monkeypatch):

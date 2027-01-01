@@ -55,7 +55,7 @@
 
 ## 后台执行与接管
 
-`task_run`、`task_restart` 和 `task_wait` 必须从首次调用起就在宿主后台执行。其他工具直接调用。启动或重放后可等待最多一分钟，若仍在运行，用一次 `status(cfg)` 核对进展，必要时补查本轮日志。确认后等待完成通知或继续阻塞等待原作业。重挂时直接等待。具体后台调用示例见 [mooncancer 技能](https://github.com/SwakinX/mooncancer-skill)。
+`task_run`、`task_restart` 和 `task_wait` 必须从首次调用起就在宿主后台执行。其他工具直接调用。启动或重放后可等待最多一分钟，若仍在运行，用一次 `status(cfg)` 核对状态。设备初始化期间，累计场次可能来自上一轮。仅凭运行状态或累计场次无法确认本轮进展，缺少本轮证据时用 `log_tail` 补查一次本轮日志。确认后等待完成通知或继续阻塞等待原作业。重挂时直接等待。具体后台调用示例见 [mooncancer 技能](https://github.com/SwakinX/mooncancer-skill)。
 
 客户端需允许足够长的超时。任务线程退出时工具直接返回结果，无需定时唤醒或轮询。支持 battle 周回、daily 日常、main 主线、free 自由本、first 首通、kidou 启动和 planting 种苹果。daily 由配置和资源决定次数。任务会使用配置中的资源消耗策略，启动前请核对。
 

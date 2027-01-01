@@ -409,13 +409,15 @@ def _configs_snapshot(cfg=None) -> list:
             emu_cfg = None
             try:
                 from common.config import build_config
-                c = build_config(name)
+                c = build_config(name, strict=cfg is not None)
                 region = c.region.value
                 sim_type = c.simulatorType.value
                 emu_cfg = c
                 if cfg is not None:
                     fuse['max'] = c.fuseFrames.value
             except Exception as e:
+                if cfg is not None:
+                    raise ApiError(NOT_FOUND, f'无法读取配置: {cfg}') from e
                 logger.debug(f'build_config 失败（{name}）: {e!r}')
         proc = _attached_process(ctx) if ctx is not None else None
         device = {
@@ -498,7 +500,7 @@ def _resolve_shot_path(shot_id: str) -> str:
 
 _LONG = ('阻塞至任务线程退出，首次调用就通过宿主后台执行。'
          '新启动或重放只做一次启动确认，等最多一分钟，已结束直接处理；'
-         '仍运行查一次 status(cfg)，必要时补一次本轮 log_tail。仅 running 不证明推进。task_wait 跳过确认。'
+         '仍运行查一次 status(cfg)。运行状态和累计场次不能证明本轮推进，缺少本轮证据时补一次本轮 log_tail。task_wait 跳过确认。'
          '简报后若支持跨回复通知，结束当前回复等通知；若宿主要求收取结果，只续等原作业，不再轮询。')
 _EXTRA = {
     'status': ('启动前首选 status(cfg)，一次返回目标状态、资源策略 plan 和其他运行实例 active_peers。省略 cfg 列全局摘要。', {'cfg': {}}),
