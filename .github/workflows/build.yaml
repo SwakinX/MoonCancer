@@ -69,12 +69,11 @@ jobs:
 
       - name: Cache Nuitka
         uses: actions/cache@v4
-        id: nuitka-cache
         with:
           path: |
             ~\AppData\Local\Nuitka
-          # 相同输入复用现有条目。源码变化时恢复最近的缓存，由 clcache 逐文件判定是否重编。
-          key: ${{ runner.os }}-nuitka-${{ matrix.platform }}-${{ hashFiles('.python-version', 'uv.lock', 'build.ps1', 'devTools/replace.py', 'MoonCancer/**/*.py', 'MoonCancer/**/*.ts') }}
+          # 恢复同平台最新快照，每次成功后另存新条目，重跑同一次工作流也会更新。
+          key: ${{ runner.os }}-nuitka-${{ matrix.platform }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             ${{ runner.os }}-nuitka-${{ matrix.platform }}-
             ${{ runner.os }}-nuitka-
@@ -152,11 +151,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           .\build.ps1 2>&1 | Tee-Object -Variable buildLog
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # Actions 恢复缓存并不意味着编译器命中，分别展示两层结果。
+          # 每次都是前缀恢复，直接展示编译器实际复用的文件数。
           $hits = $buildLog | Select-String -Pattern 'Compiled \d+ C files using clcache' | Select-Object -Last 1
           if ($hits) {
-            $exact = '${{ steps.nuitka-cache.outputs.cache-hit }}' -eq 'true'
-            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "Nuitka 缓存键完全匹配 $exact。$($hits.Line)"
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value $hits.Line
           }
           Get-ChildItem -Path build
           $setup = Get-ChildItem -Path 'build\installer\*_Setup.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
