@@ -1,6 +1,6 @@
 [project]
 name = "MoonCancer"
-version = "3.1.0"
+version = "3.1.1"
 description = "MoonCancer BB亲小助手"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
@@ -40,7 +40,7 @@ dev = [
     "pytest>=8.0",
 ]
 build = [
-    "nuitka>=4.0.8",
+    "nuitka>=4.5",
 ]
 
 [tool.ruff]
