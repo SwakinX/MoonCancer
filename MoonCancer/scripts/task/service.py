@@ -83,6 +83,7 @@ class TaskRun:
     code: int = 3
     stop: dict = field(default_factory=dict)
     candidates: list = field(default_factory=list)
+    summary: dict = field(default_factory=dict)
     terminal: dict | None = None
     result_lock: threading.Lock = field(default_factory=threading.Lock)
 

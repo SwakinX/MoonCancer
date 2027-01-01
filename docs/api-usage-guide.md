@@ -47,7 +47,7 @@
 ```
 
 3. 确认参数正确后，调用 `plan_update`，将上述 config_override 对象作为 updates 传入。运行中的配置禁止持久写入。保存后用 `plan_get` 复查，使用 `device_connect` 被动连接已启动的模拟器。还可设置 `vm_process_name`、`package_name` 和 `region`。
-4. 只想临时改变场次时，直接调用 `task_run`。
+4. 只想临时改变场次时，在后台调用 `task_run`。
 
 ```json
 {"cfg":"默认","task":"battle","config_override":{"battle_count":50}}
@@ -55,7 +55,7 @@
 
 ## 后台执行与接管
 
-`task_run`、`task_restart` 和 `task_wait` 必须从首次调用起就在宿主后台执行。DSH 使用 [mooncancer 技能](https://github.com/SwakinX/mooncancer-skill) 的 `scripts/Invoke-MoonCancerTask.ps1`，将 `run_in_background=true` 传给 `pwsh`。脚本默认连接本机 18765 端口。自定义地址通过 `MOONCANCER_MCP_URL` 指定，局域网模式还需在脚本环境中安全提供 `MOONCANCER_MCP_TOKEN`。其他工具仍通过宿主直连。
+`task_run`、`task_restart` 和 `task_wait` 必须从首次调用起就在宿主后台执行。其他工具直接调用。启动或重放后可等待最多一分钟，若仍在运行，用一次 `status(cfg)` 核对进展，必要时补查本轮日志。确认后等待完成通知或继续阻塞等待原作业。重挂时直接等待。具体后台调用示例见 [mooncancer 技能](https://github.com/SwakinX/mooncancer-skill)。
 
 客户端需允许足够长的超时。任务线程退出时工具直接返回结果，无需定时唤醒或轮询。支持 battle 周回、daily 日常、main 主线、free 自由本、first 首通、kidou 启动和 planting 种苹果。daily 由配置和资源决定次数。任务会使用配置中的资源消耗策略，启动前请核对。
 

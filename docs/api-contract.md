@@ -157,7 +157,7 @@
 | isFpSummon / isMainGacha / isGachaFinish / isfreeDaily / isFpDaily | b | 召唤族 |
 | isAddFriend | b | 好友申请 |
 | isMultiStreaks / isGuts | b/pl | 多血条/毅力 |
-| isUseTeapot / setTeapot | b/pl | 茶壶（setTeapot 名不副实：只读返回开关坐标） |
+| isUseTeapot / setTeapot | b/pl | 底栏显示其他道具时 isUseTeapot 返回 null，setTeapot 只读返回需要切换的茶壶坐标，不含风暴罐 |
 | getTeamIndex | i | 队伍序号 |
 | getTurn / getStage / getTotalStage | i | 回合/面（JP 实现不同） |
 | getAllServanthp / getFieldServantHp(pos) / getAllServantLevel / getServantCount | i/l | 我方数值 |
@@ -173,7 +173,7 @@
 
 | 方法 | 理由 |
 |---|---|
-| `setupFriend` / `isFriendChange` | 写线程本地 watcher 状态 / 依赖前者先调用 |
+| `setupFriend` / `isFriendChange` | 旧版助战监听已移除，保留名称以兼容旧客户端的错误提示 |
 | `findFriend(etype, multi)` | 置 `isgrandbattle` 实例标志；带业务参数 |
 | `waitMotinStable` | 阻塞最长 10s |
 | `save` / `show` / `drawPositionGroups` / `snapshotTest` | 写文件 / UI 预览 / 测试 |

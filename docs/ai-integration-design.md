@@ -156,7 +156,7 @@ progress.suspend() / resume()       # 已知长耗时阶段挂起（与 fuse 挂
 | observe  | `screenshot`                                                       | 当前帧截图（内部已归一 1280×720）                                                        |
 | observe  | `battle_state`                                                     | 战斗结构化快照（§5.3）                                                                   |
 | observe  | `ocr`                                                              | 当前帧 OCR 文本                                                                           |
-| observe  | `query_state(names)` | 只读谓词批量查询（regions.py 约 60 个 is*/get*；带副作用的方法如 setupFriend 不进白名单）；响应可内联元数据（§5.4） |
+| observe  | `query_state(names)` | 只读谓词批量查询（regions.py 约 60 个 is*/get*；带副作用的方法如 findTargetOnMap 不进白名单）；响应可内联元数据（§5.4） |
 | observe  | `log_tail(n)`                                                      | 当前配置最近 n 行日志                                                                     |
 | observe  | `detect_catalog` | 只读谓词全目录（名称 + 元数据 + 模板引用 + 场景标签），客户端启动发现用（§5.4） |
 | observe  | `template(name)` | 检测模板图片（assets/ 只读，§5.4） |
@@ -420,7 +420,7 @@ logs/QUEST_STUCK_{ts}/
 
 ### 10.1 MoonCancer 技能
 
-[SwakinX/mooncancer-skill](https://github.com/SwakinX/mooncancer-skill) 提供监督规则、终态处置、手动介入和多开排障经验。宿主内置的 MCP 客户端直接连接 MoonCancer。长调用由宿主后台执行，DSH 通过技能脚本和 `pwsh` 的 `run_in_background=true` 提交，阻塞到对应任务线程退出，断线后用 `task_wait` 重挂。接入方式见 [MCP 使用指南](api-usage-guide.md)。
+[SwakinX/mooncancer-skill](https://github.com/SwakinX/mooncancer-skill) 提供监督规则、终态处置、手动介入和多开排障经验。宿主内置的 MCP 客户端直接连接 MoonCancer。长调用由宿主后台执行，阻塞到对应任务线程退出，断线后用 `task_wait` 重挂。接入方式见 [MCP 使用指南](api-usage-guide.md)。
 
 ### 10.2 桌宠（终态）
 

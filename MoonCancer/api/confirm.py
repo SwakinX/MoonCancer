@@ -94,6 +94,14 @@ def _terminal_payload(ctx, run):
                 'shots': _collect_shots(run.started, end),
                 'battle_state': _battle_state_safe(ctx.name) if ctx.run is run else None,
             }
+            if run.summary:
+                summary = dict(run.summary)
+                ap = (run.terminal['battle_state'] or {}).get('ap')
+                summary['ap_after'] = ap[0] if ap else None
+                run.terminal['summary'] = summary
+                if summary.get('ap_exhausted') and run.code in (1, 2) and not run.stop.get('kind'):
+                    run.terminal.update(kind='AP_EXHAUSTED', status='completed',
+                                        reason='按清体力策略结束，剩余 AP 不足以继续战斗')
             if run.stop.get('kind') == 'CE_AMBIGUOUS':
                 run.terminal['candidates'] = run.candidates
         return run.terminal
