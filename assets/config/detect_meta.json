@@ -1,10 +1,10 @@
 {
   "source": "MoonCancer/scripts/detect/regions.py",
-  "source_sha1": "5ac9151d4562",
+  "source_sha1": "7b2718f1404e",
   "methods": [
     {
       "name": "findFriend",
-      "line": 128,
+      "line": 118,
       "kind": "partial",
       "returns": "any",
       "params": {
@@ -24,7 +24,7 @@
     },
     {
       "name": "findGrandClass",
-      "line": 155,
+      "line": 145,
       "kind": "template",
       "returns": "bool",
       "params": {
@@ -44,7 +44,7 @@
     },
     {
       "name": "findNextOne",
-      "line": 26,
+      "line": 21,
       "kind": "partial",
       "returns": "any",
       "params": {
@@ -57,7 +57,7 @@
     },
     {
       "name": "findRedDot",
-      "line": 32,
+      "line": 27,
       "kind": "partial",
       "returns": "any",
       "params": {
@@ -106,7 +106,7 @@
     },
     {
       "name": "getCurrentAP",
-      "line": 276,
+      "line": 266,
       "kind": "text",
       "returns": "str",
       "params": {
@@ -124,7 +124,7 @@
     },
     {
       "name": "getCurrentEnemyInfo",
-      "line": 216,
+      "line": 206,
       "kind": "partial",
       "returns": "any",
       "params": {
@@ -142,7 +142,7 @@
     },
     {
       "name": "getCurrentServantInfo",
-      "line": 243,
+      "line": 233,
       "kind": "partial",
       "returns": "any",
       "params": {
@@ -191,7 +191,7 @@
     },
     {
       "name": "getFieldServantHp",
-      "line": 103,
+      "line": 93,
       "kind": "partial",
       "returns": "any",
       "params": {
@@ -204,7 +204,7 @@
     },
     {
       "name": "getKizunaLevel",
-      "line": 80,
+      "line": 70,
       "kind": "ocr",
       "returns": "int_list",
       "params": {
@@ -222,7 +222,7 @@
     },
     {
       "name": "getLvAndName",
-      "line": 203,
+      "line": 193,
       "kind": "partial",
       "returns": "any",
       "params": {
@@ -235,7 +235,7 @@
     },
     {
       "name": "getOrdealCall",
-      "line": 200,
+      "line": 190,
       "kind": "template",
       "returns": "pos",
       "params": {
@@ -291,7 +291,7 @@
     },
     {
       "name": "getServantCount",
-      "line": 112,
+      "line": 102,
       "kind": "text",
       "returns": "str",
       "params": {
@@ -327,7 +327,7 @@
     },
     {
       "name": "getStormCanisters",
-      "line": 123,
+      "line": 113,
       "kind": "composite",
       "returns": "int",
       "params": {
@@ -347,7 +347,7 @@
     },
     {
       "name": "getTeamIndex",
-      "line": 194,
+      "line": 184,
       "kind": "partial",
       "returns": "any",
       "params": {
@@ -360,7 +360,7 @@
     },
     {
       "name": "getTotalStage",
-      "line": 120,
+      "line": 110,
       "kind": "ocr",
       "returns": "int",
       "params": {
@@ -378,7 +378,7 @@
     },
     {
       "name": "getTurn",
-      "line": 117,
+      "line": 107,
       "kind": "ocr",
       "returns": "int",
       "params": {
@@ -472,7 +472,7 @@
     },
     {
       "name": "isAssistReisou",
-      "line": 150,
+      "line": 140,
       "kind": "template",
       "returns": "any",
       "params": {
@@ -722,7 +722,7 @@
     },
     {
       "name": "isDailogue",
-      "line": 159,
+      "line": 149,
       "kind": "template",
       "returns": "pos",
       "params": {
@@ -918,19 +918,6 @@
       "extraction": "defs"
     },
     {
-      "name": "isFriendChange",
-      "line": 41,
-      "kind": "partial",
-      "returns": "any",
-      "params": {
-        "rect": null,
-        "threshold": null
-      },
-      "templates": [],
-      "desc": "",
-      "extraction": "manual"
-    },
-    {
       "name": "isFriendListEnd",
       "source": "assets/config/detect.json",
       "kind": "template",
@@ -1033,7 +1020,7 @@
     },
     {
       "name": "isGrandAssist",
-      "line": 126,
+      "line": 116,
       "kind": "template",
       "returns": "pos_list",
       "params": {
@@ -1310,7 +1297,7 @@
     },
     {
       "name": "isNextOne",
-      "line": 186,
+      "line": 176,
       "kind": "template",
       "returns": "pos",
       "params": {
@@ -1350,7 +1337,7 @@
     },
     {
       "name": "isNotFree",
-      "line": 296,
+      "line": 302,
       "kind": "text",
       "returns": "bool",
       "params": {
@@ -1388,7 +1375,7 @@
     },
     {
       "name": "isOption",
-      "line": 182,
+      "line": 172,
       "kind": "template",
       "returns": "pos",
       "params": {
@@ -1448,7 +1435,7 @@
     },
     {
       "name": "isQuestAP",
-      "line": 257,
+      "line": 247,
       "kind": "text",
       "returns": "any",
       "params": {
@@ -1580,6 +1567,24 @@
       "extraction": "defs"
     },
     {
+      "name": "isServantSelect",
+      "source": "assets/config/detect.json",
+      "kind": "composite",
+      "returns": "bool",
+      "params": {
+        "rect": [
+          0.64,
+          0,
+          1,
+          0.09
+        ],
+        "threshold": null
+      },
+      "templates": [],
+      "desc": "检测是否在从者选择界面（标题「从者选择」或提示「请点击想要替换的从者」）",
+      "extraction": "defs"
+    },
+    {
       "name": "isSkip",
       "source": "assets/config/detect.json",
       "kind": "template",
@@ -1622,7 +1627,7 @@
     },
     {
       "name": "isSpecialDropSuspended",
-      "line": 92,
+      "line": 82,
       "kind": "template",
       "returns": "bool",
       "params": {
@@ -1735,7 +1740,7 @@
     },
     {
       "name": "isUseTeapot",
-      "line": 280,
+      "line": 270,
       "kind": "composite",
       "returns": "bool",
       "params": {
@@ -1749,9 +1754,10 @@
       },
       "templates": [
         "base/ON",
-        "base/OFF"
+        "base/OFF",
+        "base/TEAPOT"
       ],
-      "desc": "是否使用茶壶",
+      "desc": "默认只识别茶壶。探测设置弹窗时可读取任意道具的原开关状态，以便还原。",
       "extraction": "auto"
     },
     {
@@ -1774,7 +1780,7 @@
     },
     {
       "name": "optionBars",
-      "line": 163,
+      "line": 153,
       "kind": "partial",
       "returns": "any",
       "params": {
@@ -1787,7 +1793,7 @@
     },
     {
       "name": "setTeapot",
-      "line": 289,
+      "line": 286,
       "kind": "composite",
       "returns": "pos_list",
       "params": {
@@ -1801,27 +1807,15 @@
       },
       "templates": [
         "base/OFF",
-        "base/ON"
+        "base/ON",
+        "base/TEAPOT"
       ],
-      "desc": "返回开关坐标",
+      "desc": "设置弹窗和连续出击中，仅返回需要切换的茶壶坐标。",
       "extraction": "auto"
     },
     {
-      "name": "setupFriend",
-      "line": 38,
-      "kind": "partial",
-      "returns": "any",
-      "params": {
-        "rect": null,
-        "threshold": null
-      },
-      "templates": [],
-      "desc": "",
-      "extraction": "manual"
-    },
-    {
       "name": "waitMotinStable",
-      "line": 43,
+      "line": 33,
       "kind": "partial",
       "returns": "any",
       "params": {

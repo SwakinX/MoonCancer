@@ -629,6 +629,29 @@
       },
       "tags": ["战斗"]
     },
+    "isServantSelect": {
+      "desc": "检测是否在从者选择界面（标题「从者选择」或提示「请点击想要替换的从者」）",
+      "returns": "bool",
+      "recognition": {
+        "algorithm": "Or",
+        "any_of": [
+          {
+            "algorithm": "OCR",
+            "single": true,
+            "expected": ["从者选择", "サーヴァント選択"],
+            "roi": [0.64, 0, 1, 0.09]
+          },
+          {
+            "algorithm": "OCR",
+            "single": true,
+            "refresh": false,
+            "expected": ["想要替换的从者", "入れ替えたいサーヴァント"],
+            "roi": [0.41, 0, 0.7, 0.05]
+          }
+        ]
+      },
+      "tags": ["战斗"]
+    },
     "isQuestList": {
       "desc": "检测是否有滑动条列表",
       "returns": "bool",

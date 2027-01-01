@@ -13,13 +13,13 @@
         },
         {
             "path": "config/detect.json",
-            "size": 20512,
-            "md5": "6053ce7e344583f7fa42f3e2064856e6"
+            "size": 21247,
+            "md5": "056cb2f0dd564c8c3bca334d84ea4317"
         },
         {
             "path": "config/detect_meta.json",
-            "size": 38016,
-            "md5": "7febd49aefa12fb554c4c73669a1c35a"
+            "size": 38146,
+            "md5": "849c16f89a2d1021d70fa217716276ac"
         },
         {
             "path": "config/voice_roles.json",
@@ -245,6 +245,11 @@
             "path": "images/teamindex.png",
             "size": 1111,
             "md5": "5264981c33bfd31400de12edc2980a05"
+        },
+        {
+            "path": "images/teapot.png",
+            "size": 1987,
+            "md5": "30f5a5245e399a3d195ef2d81cdaabc7"
         },
         {
             "path": "images/tiamat.png",

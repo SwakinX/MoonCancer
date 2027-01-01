@@ -26,7 +26,7 @@ import tempfile
 import threading
 import types
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'MoonCancer'))
 
@@ -123,14 +123,16 @@ class _FakeFuse:
         return next(self._ticks, False)
 
 
-def _make_detect(turn_begin_after=None, battle_formation=False):
+def _make_detect(turn_begin_after=None, battle_formation=False, servant_select=False):
     """Detect 替身工厂：isTurnBegin 第 N 次调用后转 True（None=恒 False）；
-    cache.isBattleFormation 控制编队分支（stall_tick 仅在该分支内驱动）"""
+    cache.isBattleFormation 控制编队分支（stall_tick 仅在该分支内驱动）；
+    cache.isServantSelect 控制从者选择界面分支"""
     calls = {'n': 0}
 
     class _Detect:
         class cache:
             isBattleFormation = staticmethod(lambda: battle_formation)
+            isServantSelect = staticmethod(lambda: servant_select)
             isNeedFormationServant = staticmethod(lambda: False)
             getServantCount = staticmethod(lambda: 3)
 
@@ -270,6 +272,197 @@ class TestPlansFuseFrames(unittest.TestCase):
 
 # ==================== ② 停滞信号（设计 §4.2 模式 B 最小集） ====================
 
+class TestTeapotSelection(unittest.TestCase):
+    def setUp(self):
+        self.core = _import_heavy('scripts.battle.core')
+        self.regions = _import_heavy('scripts.detect.regions').ScreenKnowledgeMixin
+        self.frame = types.SimpleNamespace(
+            tmpl=types.SimpleNamespace(ON='on', OFF='off', TEAPOT='tea'),
+            ratio=1, _compare=Mock(), _findAllMatches=Mock())
+
+    def test_footer_requires_teapot_on_same_frame(self):
+        for matches, expected in [([True, False], None), ([True, True], True),
+                                  ([False, True, True], False), ([False, True, False], None)]:
+            self.frame._compare.side_effect = matches
+            self.assertIs(self.regions.isUseTeapot(self.frame), expected)
+            self.frame._compare.assert_called_with('tea', (0.58, 0.89, 0.66, 0.985), threshold=0.04, refresh=False)
+
+    def test_filter_each_switch_in_two_and_three_item_panels(self):
+        # 小号两项均开启，关闭时只点右边的茶壶。三项时两把茶壶可以状态相反。
+        for target, switches, icons, expected in [
+            (False, [[813, 398], [563, 398]], [[706, 386]], [[813, 398]]),
+            (True, [[688, 397], [488, 397]], [[581, 386], [781, 386]], [[688, 397]]),
+            (False, [[888, 398]], [[581, 386], [781, 386]], [[888, 398]]),
+            (True, [[686, 474]], [[579, 463]], [[686, 474]]),
+            (False, [[563, 398]], [], []),
+        ]:
+            for ratio in (1, 1.5):
+                self.frame.ratio = ratio
+                def scaled(points):
+                    return [[int(x * ratio), int(y * ratio)] for x, y in points]
+                self.frame._findAllMatches.side_effect = [scaled(switches), scaled(icons)]
+                self.assertEqual(self.regions.setTeapot(self.frame, target), scaled(expected))
+                self.frame._findAllMatches.assert_has_calls([
+                    call('off' if target else 'on', (0.3, 0.5, 0.72, 0.72)),
+                    call('tea', (0.18, 0.44, 0.67, 0.72), threshold=0.04, refresh=False)])
+
+    def test_missing_template_does_not_toggle_anything(self):
+        del self.frame.tmpl.TEAPOT
+        self.frame._compare.return_value = True
+        self.assertIsNone(self.regions.isUseTeapot(self.frame))
+        self.assertEqual(self.regions.setTeapot(self.frame, False), [])
+
+    def test_read_switch_before_opening_panel(self):
+        for matches, expected in [([True], True), ([False, True], False), ([False, False], None)]:
+            self.frame._compare.side_effect = matches
+            self.assertIs(self.regions.isUseTeapot(self.frame, teapot_only=False, refresh=False), expected)
+        self.frame._compare.assert_called_with('off', (0.66, 0.895, 0.72, 0.98), refresh=False)
+
+    def _check_teapot(self, target, states, panel=False):
+        battle = self.core.Battle.__new__(self.core.Battle)
+        battle.useTeapot = target
+        device, frame = Mock(), Mock()
+        frame.isUseTeapot.side_effect = states
+        frame.isPopClose.return_value = (640, 562) if panel else None
+        frame.setTeapot.return_value = [[813, 398]]
+        with patch.object(self.core, 'Detect', return_value=frame), patch.object(self.core, 'schedule') as schedule, \
+                patch.object(self.core, 'current_device', return_value=device):
+            battle.checkTeapot()
+        if states[0] is not None and panel:
+            schedule.sleep.assert_not_called()
+        frame.isUseTeapot.assert_any_call(teapot_only=False, refresh=False)
+        if not panel:
+            frame.setTeapot.assert_not_called()
+        return device.touch.call_args_list
+
+    def test_single_item_without_popup(self):
+        tap = call((0.69, 0.95), 1200)
+        restore = call((0.69, 0.95), 1000)
+        self.assertEqual(self._check_teapot(True, [None] * 3), [])
+        for target in (False, True):
+            self.assertEqual(self._check_teapot(target, [not target, target]), [tap])
+            self.assertEqual(self._check_teapot(target, [target, not target, target]), [tap, restore])
+            self.assertEqual(self._check_teapot(target, [not target, not target, target]), [tap])
+            for before in (False, True):
+                # 仅风暴罐时茶壶模板不匹配，按原状态还原，不能套用茶壶配置。
+                states = [before, None, not before, before]
+                self.assertEqual(self._check_teapot(target, states), [tap, restore])
+                self.assertEqual(self._check_teapot(target, [before] + [None, before] * 3), [tap])
+
+    def test_failed_storm_pot_restore_stops_before_battle(self):
+        with self.assertRaises(self.core.ScriptStop):
+            self._check_teapot(False, [True, None, False, False, False, False])
+
+    def test_open_panel_without_waiting_for_rotation(self):
+        for states in ([True], [False], [None, True]):
+            self.assertEqual(self._check_teapot(False, states, panel=True), [
+                call((0.69, 0.95), 1200), call([813, 398], 400), call((640, 562), 200)])
+
+
+class TestSupportSelection(unittest.TestCase):
+    def setUp(self):
+        core = self.core = _import_heavy('scripts.battle.core')
+        self.battle = core.Battle.__new__(core.Battle)
+        self.battle.reisou = ['star_evil', 'teatime']
+        self.battle.checkCrash = Mock()
+        self.device = Mock()
+        self.frame = Mock()
+        for name in ('isBattleFormation', 'isTurnBegin', 'isEatComfirmation', 'isNoFriend',
+                     'isGrandAssist', 'isFriendex', 'isFriendListEnd', 'findFriend'):
+            getattr(self.frame, name).return_value = False
+        self.frame.isChooseFriend.return_value = self.frame.isFriend.return_value = True
+        self.frame.isQuestList.return_value = True
+        self.now = 0
+
+        def advance(seconds):
+            self.now += seconds
+            self.assertLess(self.now, 100, '助战流程未在预期时间内结束')
+
+        self.schedule = Mock(sleep=advance)
+        for name, value in dict(Detect=Mock(return_value=self.frame, cache=self.frame),
+                                current_device=lambda: self.device, get_current_task=lambda: 'battle',
+                                time=types.SimpleNamespace(monotonic=lambda: self.now),
+                                schedule=self.schedule).items():
+            obj = patch.object(core, name, value)
+            obj.start()
+            self.addCleanup(obj.stop)
+
+    def test_unchanged_tab_continues_scrolling(self):
+        self.frame.findFriend.side_effect = [False, False, (120, 300)]
+        self.assertTrue(self.battle.chooseFriend())
+        self.assertEqual(self.device.touch.call_args_list, [call((0.55, 0.18), 1000), call((120, 300))])
+        self.device.swipe.assert_called_once()
+        self.device.perform.assert_not_called()
+
+    def test_refresh_identical_list_waits_for_dialog_to_close(self):
+        self.frame.isFriendListEnd.return_value = True
+        self.frame.findFriend.side_effect = [False, False, (150, 260)]
+        self.frame.isEatComfirmation.side_effect = lambda: self.device.perform.called and self.now < 0.4
+        self.assertTrue(self.battle.chooseFriend())
+        self.assertEqual(self.device.perform.call_args_list, [call('\xBA', (1000,)), call('K', (1000,))])
+        self.assertGreater(self.now, 0)
+        self.device.touch.assert_called_with((150, 260))
+
+    def test_stuck_confirmation_cannot_click_through_to_list(self):
+        self.frame.isFriendListEnd.return_value = True
+        self.frame.isEatComfirmation.side_effect = lambda: self.device.perform.called
+        with self.assertRaises(ScriptStop) as cm:
+            self.battle.chooseFriend()
+        self.assertEqual(cm.exception.kind, StopKind.STALL)
+        self.assertGreaterEqual(self.now, 10)
+        self.assertEqual(self.device.perform.call_args_list, [call('\xBA', (1000,)), call('K', (1000,))])
+        self.device.swipe.assert_not_called()
+
+    def test_stop_during_refresh_is_not_retried(self):
+        self.frame.isFriendListEnd.return_value = True
+        self.schedule.sleep = Mock(side_effect=ScriptStop('手动停止', StopKind.USER_STOP))
+        with self.assertRaises(ScriptStop) as cm:
+            self.battle.chooseFriend()
+        self.assertEqual(cm.exception.kind, StopKind.USER_STOP)
+        self.device.perform.assert_called_once_with('\xBA', (1000,))
+        self.schedule.stop.assert_not_called()
+
+    def test_grand_support_preserves_multi_search_and_short_swipe(self):
+        self.frame.isGrandAssist.return_value = [(120, 240)]
+        self.frame.findFriend.side_effect = [False, False, (180, 320)]
+        self.assertTrue(self.battle.chooseFriend())
+        self.frame.findFriend.assert_called_with(self.battle.reisou, True)
+        self.device.swipe.assert_called_once_with((0.3, 0.84), (0.3, 0.33))
+
+    def test_formation_while_waiting_for_refresh_does_not_confirm(self):
+        self.frame.isFriendListEnd.return_value = True
+        self.device.perform.side_effect = lambda *_: setattr(self.frame.isBattleFormation, 'return_value', True)
+        self.assertTrue(self.battle.chooseFriend())
+        self.device.perform.assert_called_once_with('\xBA', (1000,))
+        self.device.swipe.assert_not_called()
+
+    def test_missing_refresh_dialog_stalls_after_three_attempts(self):
+        self.frame.isFriendListEnd.return_value = True
+        with self.assertRaises(ScriptStop) as cm:
+            self.battle.chooseFriend()
+        self.assertEqual(cm.exception.kind, StopKind.STALL)
+        self.assertEqual(self.device.perform.call_args_list, [call('\xBA', (1000,))] * 3)
+        self.assertGreaterEqual(self.now, 15)
+        self.schedule.stop.assert_called_once()
+
+    def test_switch_never_ready_stalls(self):
+        self.device.touch.side_effect = lambda *_: setattr(self.frame.isFriend, 'return_value', False)
+        with self.assertRaises(ScriptStop) as cm:
+            self.battle.chooseFriend()
+        self.assertEqual(cm.exception.kind, StopKind.STALL)
+        self.assertEqual(self.device.touch.call_count, 3)
+        self.assertGreaterEqual(self.now, 9)
+
+    def test_empty_list_refreshes_and_retains_system_support(self):
+        self.frame.isFriend.side_effect = [False, False, True]
+        self.frame.isNoFriend.return_value = True
+        self.frame.isEatComfirmation.side_effect = lambda: self.device.perform.call_count == 1
+        self.frame.isQuestList.return_value = False
+        self.frame.isFriendex.return_value = True
+        self.assertTrue(self.battle.chooseFriend())
+        self.device.touch.assert_called_with((0.1, 0.3), 500)
+
+
 class TestStallSignal(unittest.TestCase):
     """stall_tick 返回 True 由调用方停止 + core.py 三处埋点"""
 
@@ -359,6 +552,59 @@ class TestStallSignal(unittest.TestCase):
                 patch.object(core, 'schedule', _fake_schedule()), \
                 patch.object(core, 'skip_plot', lambda cfg: None):
             main.formation()
+
+    def test_old_assets_allow_both_formation_paths(self):
+        core = _import_heavy('scripts.battle.core')
+        for cls in (core.Battle, core.Main):
+            detect = _make_detect(turn_begin_after=2)
+            del detect.cache.isServantSelect
+            battle = cls.__new__(cls)
+            battle._cfg = None
+            device = Mock()
+            with patch.object(core, 'Detect', detect), patch.object(core, 'fuse', _FakeFuse()), \
+                    patch.object(core, 'current_device', lambda: device), patch.object(core, 'skip_plot'), \
+                    patch.object(core, 'schedule', _fake_schedule()), patch.object(core.logger, 'warning') as warn:
+                battle.formation()
+            warn.assert_called_once()
+            device.press.assert_not_called()
+
+    def test_battle_formation_servant_select_returns(self):
+        # 进入从者选择界面：点关闭（ESC 键位）返回编队，不再点击其他区域，未达上限不停止
+        core = _import_heavy('scripts.battle.core')
+        fuse = _FakeFuse()
+        battle = core.Battle.__new__(core.Battle)
+        battle._cfg = None
+        presses, performs = [], []
+        device = types.SimpleNamespace(perform=lambda *a: performs.append(a),
+                                       touch=lambda *a: None,
+                                       press=lambda *a: presses.append(a))
+        with patch.object(core, 'Detect', _make_detect(turn_begin_after=2, servant_select=True)), \
+                patch.object(core, 'fuse', fuse), \
+                patch.object(core, 'current_device', lambda: device), \
+                patch.object(core, 'schedule', _fake_schedule()), \
+                patch.object(core, 'notify_set_content', lambda *a: None), \
+                patch.object(core, 'get_current_task', lambda: 'battle'):
+            battle.formation()
+        self.assertEqual(presses, [('\x1B',), ('\x1B',)])
+        self.assertEqual(performs, [])
+
+    def test_main_formation_servant_select_limit_raises(self):
+        # 连续进入从者选择达上限（编队不符合关卡要求）→ ScriptStop(STALL)
+        core = _import_heavy('scripts.battle.core')
+        fuse = _FakeFuse()
+        main = core.Main.__new__(core.Main)
+        main._cfg = None
+        device = types.SimpleNamespace(perform=lambda *a: None,
+                                       touch=lambda *a: None, press=lambda *a: None)
+        with patch.object(core, 'Detect', _make_detect(servant_select=True)), \
+                patch.object(core, 'fuse', fuse), \
+                patch.object(core, 'current_device', lambda: device), \
+                patch.object(core, 'schedule', _fake_schedule()), \
+                patch.object(core, 'skip_plot', lambda cfg: None):
+            with self.assertRaises(ScriptStop) as cm:
+                main.formation()
+        self.assertEqual(cm.exception.kind, StopKind.STALL)
+        self.assertEqual(cm.exception.reason, '编队不符合关卡要求')
 
     def test_attack_key_loop_raises_after_limit(self):
         # 攻击键循环计数上限 20：恒未命中 → 20 次 perform 后 ScriptStop(STALL)

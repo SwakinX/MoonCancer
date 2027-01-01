@@ -97,12 +97,14 @@ def test_partial_and_manual_methods():
     assert ce['kind'] == 'partial'
     assert ce['params']['rect'] == [0.053, 0.175, 0.46, 0.23]
     # 无检测原语的工具/状态方法 → 仅名称行号（manual）
-    for name in ('setupFriend', 'getTeamIndex', 'optionBars', 'getLvAndName'):
+    for name in ('getTeamIndex', 'optionBars', 'getLvAndName'):
         assert by[name]['extraction'] == 'manual', name
     # isUseTeapot：矩形经局部变量赋值 → 可解析（isUseTeapot 的 rect = (0.66, 0.895, 0.72, 0.98)）
     assert by['isUseTeapot']['kind'] == 'composite'
     assert by['isUseTeapot']['params']['rect'] == [0.66, 0.895, 0.72, 0.98]
-    assert set(by['isUseTeapot']['templates']) == {'base/ON', 'base/OFF'}
+    assert set(by['isUseTeapot']['templates']) == {'base/ON', 'base/OFF', 'base/TEAPOT'}
+    assert by['setTeapot']['params']['rect'] == [0.3, 0.5, 0.72, 0.72]
+    assert set(by['setTeapot']['templates']) == {'base/ON', 'base/OFF', 'base/TEAPOT'}
     # getQuestTitle：矩形为 common.const 导入常量 QUEST_TITLE_RECT → 静态解析
     assert by['getQuestTitle']['params']['rect'] == [0.6, 0.165, 0.79, 0.228]
 

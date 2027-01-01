@@ -7,7 +7,6 @@
 """
 from common.const import QUEST_TITLE_RECT
 import re
-import threading
 import time
 from common.logger import get_logger
 from scripts.detect.ocr import TargetPos
@@ -18,10 +17,6 @@ from scripts.detect.defs import DefsError, apply_defs  # noqa: E402  识别声�
 
 class ScreenKnowledgeMixin:
     """各界面区域知识：is* 状态判定、get* 数值读取、find*/setup* 特征定位"""
-
-    # 助战监听协程按线程隔离（threading.local）：多开两个配置同时选助战时
-    # 各用各的协程，避免类属性后写覆盖前写、send 进别人的生成器
-    _watch_local = threading.local()
 
     def findNextOne(self):
         if res := self.findTargetOnMap(self.tmpl.NEXTONE,threshold=0.2, max_radius=20,multi_scale=True,scale_range=(0.4,1)):
@@ -35,11 +30,6 @@ class ScreenKnowledgeMixin:
             y = min(y, self.im.shape[0] - 1)
             return (res[0], y)
         return False
-    def setupFriend(self):
-        self._watch_local.watch_friend = self._asyncImageChange((0.49,.1,.55,.18), .01)
-
-    def isFriendChange(self):
-        return self._watch_local.watch_friend.send(self)
     def waitMotinStable(self, timeout=10):
         """等待画面静止
 
@@ -277,21 +267,37 @@ class ScreenKnowledgeMixin:
         """获取当前AP值"""
         if not self.isMenu(): return None
         return self._parseAPText(self._ocrSingleText((0.183, 0.915, 0.25, 0.955)))
-    def isUseTeapot(self):
-        """是否使用茶壶"""
+    def isUseTeapot(self, *, teapot_only=True, refresh=True):
+        """默认只识别茶壶。探测设置弹窗时可读取任意道具的原开关状态，以便还原。"""
+        if not hasattr(self.tmpl, 'TEAPOT'):
+            return None
         rect = (0.66, 0.895, 0.72, 0.98)
-        if self._compare(self.tmpl.ON, rect):
-            return True
+        if self._compare(self.tmpl.ON, rect, refresh=refresh):
+            enabled = True
         elif self._compare(self.tmpl.OFF, rect, refresh=False):
-            return False
-        else: return None
-
-    def setTeapot(self, status = False):
-        """返回开关坐标"""
-        if status: 
-            return self._findAllMatches(self.tmpl.OFF, (0.3, 0.5, 0.72, 0.72))
+            enabled = False
         else:
-            return self._findAllMatches(self.tmpl.ON, (0.3, 0.5, 0.72, 0.72))
+            return None
+        if not teapot_only or self._compare(
+                self.tmpl.TEAPOT, (0.58, 0.89, 0.66, 0.985), threshold=0.04, refresh=False):
+            return enabled
+        return None
+
+    def setTeapot(self, status=False):
+        """设置弹窗和连续出击中，仅返回需要切换的茶壶坐标。"""
+        if not hasattr(self.tmpl, 'TEAPOT'):
+            return []
+        rect = (0.3, 0.5, 0.72, 0.72)
+        if status:
+            switches = self._findAllMatches(self.tmpl.OFF, rect)
+        else:
+            switches = self._findAllMatches(self.tmpl.ON, rect)
+        # 按钮和图标同帧配对。1280×720 下图标中心在各自开关左侧约 106px、上方约 11px。
+        icons = self._findAllMatches(self.tmpl.TEAPOT, (0.18, 0.44, 0.67, 0.72),
+                                     threshold=0.04, refresh=False) if switches else []
+        return [pos for pos in switches if any(
+            abs((pos[0] - x) / self.ratio - 106) <= 12 and abs((pos[1] - y) / self.ratio - 11) <= 10
+            for x, y in icons)]
 
     def isNotFree(self):
         return self._findTexts(("自由","Quest"),(0.5,0.12,0.6,0.42)) and not self.isFree()
