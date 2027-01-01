@@ -331,6 +331,41 @@ class TestPlotReaderAlign(unittest.TestCase):
 
 
 class TestBackgroundSearch(unittest.TestCase):
+    def test_follow_next_script_beyond_neighbor_limit(self):
+        import threading
+        from unittest.mock import Mock
+        scripts = [parse_script(str(i), f'＠玛修\n这是第{i}本剧本的对白。[k]') for i in range(10)]
+        for current, nxt in zip(scripts, scripts[1:]):
+            current.next_script_id = nxt.script_id
+        client = Mock()
+        client.load_character_bank.return_value = []
+        workers = []
+        ready = threading.Event()
+
+        def fetch(sid):
+            workers.append(threading.current_thread())
+            return scripts[int(sid)]
+
+        def neighbors(sid):
+            ready.set()
+            return [s for s in scripts if s.script_id != sid][:8]
+
+        client.get_parsed_script.side_effect = fetch
+        client.neighbor_scripts.side_effect = neighbors
+        al = AtlasAligner(client, background=True)
+        self.addCleanup(al.close)
+        with al._state_lock:
+            al._lock_on(scripts[0], 0)
+        for script in scripts[1:]:
+            self.assertTrue(ready.wait(3))
+            ready.clear()
+            if script is scripts[-2]:
+                result = al.jump_script(script.script_id)
+            else:
+                result = al.feed(*ocr_page(script.pages[0]))
+            self.assertEqual(result.script_id, script.script_id)
+        self.assertNotIn(threading.current_thread(), workers)
+
     def test_lock_lands_in_background(self):
         """background=True：feed 即时返回未锁定，锁定在 worker 落地（不阻塞朗读）"""
         import time

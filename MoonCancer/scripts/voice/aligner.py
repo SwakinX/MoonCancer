@@ -378,11 +378,6 @@ class AtlasAligner:
         else:
             return False
         self._lock_on(script, page)
-        if self.background:
-            self._ensure_job_worker()
-            self._jobs.put(('neighbors', script.script_id))
-        else:
-            self._load_neighbors(script.script_id)
         return True
 
     def _verify(self, script, entries):
@@ -513,19 +508,34 @@ class AtlasAligner:
             logger.warning(f'剧本 {script_id} 获取失败: {e}')
             return None
 
-    def _load_neighbors(self, script_id: str) -> None:
-        """相邻剧本预解析（worker 调用；清单缓存后仅读盘）"""
+    def _load_neighbors(self, script: ParsedScript) -> None:
+        """先交付明确的下一本，再加载数量受限的同关卡候选。"""
+        with self._state_lock:
+            # 同一本中 OCR 短暂失配也会作废检索代次，但不应取消预取。
+            if self._script is not script or self._shutdown.is_set():
+                return
+            sid = script.next_script_id
+            nxt = next((s for s in self._neighbors if s.script_id == sid), None)
+        if sid and nxt is None:
+            nxt = self._fetch_script(sid)
+            with self._state_lock:
+                if self._script is not script or self._shutdown.is_set():
+                    return
+                if nxt is not None:
+                    self._neighbors = [nxt]
         try:
-            neighbors = self.client.neighbor_scripts(script_id)
+            neighbors = self.client.neighbor_scripts(script.script_id)
         except Exception as e:
             logger.warning(f'邻居剧本获取异常: {e}')
             neighbors = []
         with self._state_lock:
-            if self._script and self._script.script_id == script_id:
+            if self._script is script and not self._shutdown.is_set():
+                if nxt is not None and all(s.script_id != sid for s in neighbors):
+                    neighbors = [nxt, *neighbors]
                 self._neighbors = neighbors
 
     def _lock_on(self, script: ParsedScript, cursor: int) -> None:
-        """状态变更（调用方持/自行获取 _state_lock；邻居加载由调用方负责）"""
+        """锁定或跨本后更新预取任务，旧会话的结果不得覆盖新剧本。"""
         self._script = script
         self._cursor = cursor
         self.state = self.LOCKED
@@ -539,6 +549,11 @@ class AtlasAligner:
         self._generation += 1
         self._hints = []
         self._candidates = []
+        if self.background:
+            self._ensure_job_worker()
+            self._jobs.put(('neighbors', script))
+        else:
+            self._load_neighbors(script)
         logger.info(f'已锁定剧本 {script.script_id}（{len(script.pages)} 页），'
                     f'从第 {self._cursor + 1} 页继续朗读')
 

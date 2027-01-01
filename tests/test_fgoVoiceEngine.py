@@ -780,6 +780,18 @@ class TestLogTextSingleLine(unittest.TestCase):
         self.assertEqual(self.emits, [('玛修', '第一行第二行')])      # 记录单行
         self.assertEqual(self.reads, [('玛修', '第一行\n第二行')])   # 朗读文本不变
 
+    def test_identical_dialogue_after_option_is_read_again(self):
+        self.override('_align', lambda name, txt: None)
+        self.reader.detectDailogue()
+        aligner = Mock()
+        aligner.begin_branch.return_value = SimpleNamespace(locked=True, jumped=True, locked_now=False)
+        self.override('_aligner', aligner)
+        self.override('_click_block', SimpleNamespace(opts=[1, 2]))
+        self.override('_click_bar', 0)
+        self.reader._after_option_click()
+        self.reader.detectDailogue()
+        self.assertEqual(self.reads, [('玛修', self.state['txt'])] * 2)
+
     def test_punctuation_is_logged_once_per_distinct_line_without_alignment(self):
         align = Mock()
         self.override('_align', align)

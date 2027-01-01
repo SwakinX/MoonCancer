@@ -566,6 +566,9 @@ class PlotReader():
             if bi >= len(block.opts):
                 return
             res = self._aligner.begin_branch(block, bi)
+            if res is not None and res.locked and res.jumped:
+                # 分支首句可能与选项前的对白完全相同。
+                self._last_ocr = self._last_key = None
             if res is not None and res.locked_now:
                 self._prefetch(res)     # 末块无正文 → 已主动切入下一本，续建缓存
         except Exception as e:
