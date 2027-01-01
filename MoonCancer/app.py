@@ -194,7 +194,7 @@ class TrayApp(QObject):
         from scripts import update as _updater
         from scripts.battle import cheat as _cheat
         _updater.register_update_ui(
-            show_update_dialog=lambda message: MessageBoxUpdate(message, parent=resolve_ui_parent()).exec(),
+            show_update_dialog=lambda title, content: MessageBoxUpdate(title, content, parent=resolve_ui_parent()).exec(),
             create_assets_progress_bar=lambda: Info_Bar().creatUpdateAsetsBar(resolve_ui_parent()))
         _cheat.register_process_select_dialog(show_process_select)
         # 统一任务服务：确认对话框/警告条/父级解析经注入（scripts 层不依赖 view）

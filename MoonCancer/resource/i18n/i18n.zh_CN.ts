@@ -193,8 +193,8 @@
     </message>
     <message>
       <location filename="../../view/home_interface.py" line="208" />
-      <source>是否使用茶壶（包括风暴罐），在编队界面和继续战斗时检测</source>
-      <translation>是否使用茶壶（包括风暴罐），在编队界面和继续战斗时检测</translation>
+      <source>在编队和连续出击时设置茶壶，不改变风暴罐等其他道具的开关</source>
+      <translation>在编队和连续出击时设置茶壶，不改变风暴罐等其他道具的开关</translation>
     </message>
     <message>
       <location filename="../../view/home_interface.py" line="213" />
@@ -1626,50 +1626,46 @@
     <name>Updater</name>
     <message>
       <location filename="../../scripts/update.py" line="119" />
-      <source>检测到新版本 {remote_version} 是否更新？
-
-{description}</source>
-      <translation>检测到新版本 {remote_version} 是否更新？
-
-{description}</translation>
+      <source>检测到新版本 {remote_version} 是否更新？</source>
+      <translation>检测到新版本 {remote_version} 是否更新？</translation>
     </message>
     <message>
-      <location filename="../../scripts/update.py" line="129" />
+      <location filename="../../scripts/update.py" line="131" />
       <source>已经是最新版: {local_version}</source>
       <translation>已经是最新版: {local_version}</translation>
     </message>
     <message>
-      <location filename="../../scripts/update.py" line="163" />
+      <location filename="../../scripts/update.py" line="166" />
       <source>未找到 Updater.exe，跳过应用版本检查。源码运行或使用源码包时不会自动更新。</source>
       <translation>未找到 Updater.exe，跳过应用版本检查。源码运行或使用源码包时不会自动更新。</translation>
     </message>
     <message>
-      <location filename="../../scripts/update.py" line="180" />
+      <location filename="../../scripts/update.py" line="183" />
       <source>资源更新</source>
       <translation>资源更新</translation>
     </message>
     <message>
-      <location filename="../../scripts/update.py" line="217" />
+      <location filename="../../scripts/update.py" line="220" />
       <source>资源更新失败: {}</source>
       <translation>资源更新失败: {}</translation>
     </message>
     <message>
-      <location filename="../../scripts/update.py" line="220" />
+      <location filename="../../scripts/update.py" line="223" />
       <source>资源更新失败，请检查网络</source>
       <translation>资源更新失败，请检查网络</translation>
     </message>
     <message>
-      <location filename="../../scripts/update.py" line="223" />
+      <location filename="../../scripts/update.py" line="226" />
       <source>资源文件更新完成</source>
       <translation>资源文件更新完成</translation>
     </message>
     <message>
-      <location filename="../../scripts/update.py" line="227" />
+      <location filename="../../scripts/update.py" line="230" />
       <source>资源更新检查失败: {}</source>
       <translation>资源更新检查失败: {}</translation>
     </message>
     <message>
-      <location filename="../../scripts/update.py" line="235" />
+      <location filename="../../scripts/update.py" line="238" />
       <source>资源未就绪（assets/manifest.json 缺失），请检查网络后重启</source>
       <translation>资源未就绪（assets/manifest.json 缺失），请检查网络后重启</translation>
     </message>

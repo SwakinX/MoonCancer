@@ -144,7 +144,7 @@ class TestCeAmbiguousSurfaces(unittest.TestCase):
 
     def test_wait_terminal_carries_candidates_only_for_kind(self):
         for kind, expect in (('CE_AMBIGUOUS', True), ('STALL', False), (None, False)):
-            run = Mock(terminal=None, stop={'kind': kind}, candidates=CANDS, code=2, started=1, finished=2)
+            run = Mock(terminal=None, summary={}, stop={'kind': kind}, candidates=CANDS, code=2, started=1, finished=2)
             run.result_lock = threading.Lock()
             with patch.object(confirm, '_battle_state_safe', return_value=None):
                 out = confirm._terminal_payload(types.SimpleNamespace(run=run, name='默认'), run)
