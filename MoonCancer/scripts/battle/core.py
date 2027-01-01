@@ -22,6 +22,9 @@ logger=get_logger('Core')
 # （Stop_*.png 均为第 1 回合敌方开场、攻击按钮未出）。放宽到 40 tick ≈2 分钟：
 # 长开场能活过去，真流程卡死依然 ~2 分钟内触发即停、终态照常上报。
 STALL_WATCHDOG_TICKS = 40
+# 连续进入从者选择界面上限：点“关闭”返回后仍反复被拉进从者选择（如关卡「编制需符合要求」），
+# 达到阈值判定编队不符合关卡要求，按停滞停止并给出明确原因
+SERVANT_SELECT_LIMIT = 3
 
 
 from scripts.task.context import current_device  # 模块内 device 的运行时解析（多开各任务独立）
@@ -263,9 +266,37 @@ def daily_gacha():
     current_device().perform('\x67',(1200,))
     back_to_home()
 
+def _stop_stalled(reason):
+    schedule.stop(reason, kind=StopKind.STALL)
+    raise ScriptStop(reason, kind=StopKind.STALL)
+
+
+def _wait_support(timeout, *, confirm=False):
+    """等目标界面就绪。合职阶已选中、刷新后好友相同都不要求像素变化。"""
+    deadline = time.monotonic() + timeout
+    while True:
+        frame = Detect()
+        if frame.isBattleFormation() or frame.isTurnBegin():
+            return 'left'
+        if frame.isEatComfirmation():
+            if confirm:
+                return 'confirm'
+        elif not confirm:
+            if frame.isFriend():
+                logger.debug('助战列表已就绪')
+                return 'ready'
+            if frame.isNoFriend():
+                return 'empty'
+        if time.monotonic() >= deadline:
+            return None
+        schedule.sleep(0.4)
+
+
 class Battle(metaclass=log_meta(logger)):
     """战斗主程序控制类
     """
+    summary: dict | None = None
+
     def __init__(self, cfg=None):
         """初始化主程序实例
 
@@ -335,8 +366,6 @@ class Battle(metaclass=log_meta(logger)):
                 # 默认操作: 保持活跃
                 # device.press('\xBB')
             if not self.battleProc(): return None
-            self.battleCount -=1
-            self.report_progress()
             logger.info(f'剩余战斗数：{self.battleCount}')
             notify_set_content(QCoreApplication.translate('fgoCore', '剩余战斗数：{}').format(self.battleCount), None)
             self.ce.clean_all_address()
@@ -366,6 +395,8 @@ class Battle(metaclass=log_meta(logger)):
         if not battles and not drop:
             return
         update_battle_result({'battles': battles, 'drop': drop})
+        if self.summary is not None:
+            self.summary['battles_completed'] += battles
         self._reported_battles += battles
         self._reported_drops += drop
 
@@ -393,7 +424,11 @@ class Battle(metaclass=log_meta(logger)):
         logger.debug('PrewarInspection')
         notify_set_content(QCoreApplication.translate('fgoCore', '战前检查'), None)
         schedule.sleep(0.4)
-        if isinstance(Detect.cache.isQuestAP(),int):
+        quest_ap = Detect.cache.isQuestAP()
+        if self.summary is not None:
+            # 识别区域仅对应首行，不能把它当作用户选择的其他行的消耗。
+            self.summary['ap_required'] = quest_ap if self.questPos in (None, 0) else None
+        if isinstance(quest_ap, int):
             self.onQuestEntered()   # 进关钩子：AP 识别成功即弹窗在屏（Main 读标题直连）
             if isinstance(self.questPos,tuple):
                 current_device().touch(self.questPos)
@@ -422,23 +457,72 @@ class Battle(metaclass=log_meta(logger)):
         """进关钩子：关卡弹窗在屏（AP 识别成功）时触发；战斗类任务无剧情朗读，空实现"""
 
     def checkTeapot(self):
-        current_device().touch((0.69, 0.95), 1200)
-        if not (p := Detect().isPopClose()):
-            for _ in range(3):
-                res = Detect().isUseTeapot()
-                if res is not None: break
-                schedule.sleep(0.3)
-            if res is None or res == self.useTeapot:
+        # 多项时无论轮播到哪个道具都能打开设置。单项会直接切换，先记住原状态。
+        switch = (0.69, 0.95)
+        for delay in (0, 0.2, 0.2):
+            frame = Detect(delay)
+            if not frame.isBattleFormation():
                 return
-            current_device().touch((0.69, 0.95), 1000)
+            before = frame.isUseTeapot(teapot_only=False, refresh=False)
+            if before is not None:
+                break
+        else:
             return
-        for coord in Detect().setTeapot(self.useTeapot):
-            current_device().touch(coord, 400)
-        current_device().touch(p, 200)
+        current_device().touch(switch, 1200)
+        for attempt in range(3):
+            frame = Detect(0.3 if attempt else 0)
+            if p := frame.isPopClose():
+                for coord in frame.setTeapot(self.useTeapot):
+                    current_device().touch(coord, 400)
+                current_device().touch(p, 200)
+                return
+            if not frame.isBattleFormation():
+                continue
+            # 只对茶壶应用配置。风暴罐等单项若被切换，恢复点击前的状态。
+            enabled = frame.isUseTeapot(refresh=False)
+            target = self.useTeapot
+            if enabled is None:
+                enabled = frame.isUseTeapot(teapot_only=False, refresh=False)
+                target = before
+            if enabled is None or (enabled == before and attempt < 2):
+                continue
+            if enabled == target:
+                return
+            break
+        else:
+            _stop_stalled('点击道具开关后未能确认设置状态')
+
+        current_device().touch(switch, 1000)
+        for delay in (0, 0.3, 0.3):
+            frame = Detect(delay)
+            if frame.isBattleFormation() and frame.isUseTeapot(teapot_only=False, refresh=False) == target:
+                return
+        _stop_stalled('未能确认道具开关已恢复或设置成功')
+
+    def _leave_servant_select(self, delay):
+        # 旧资源清单可能尚无此谓词，热重载后下一轮自动恢复。
+        detect = getattr(Detect.cache, 'isServantSelect', None)
+        if detect is None:
+            if not getattr(self, '_warned_servant_select', False):
+                logger.warning('检测资源缺少 isServantSelect，跳过从者选择检测')
+                self._warned_servant_select = True
+            return False
+        if not detect():
+            return False
+        self._servant_select_hits += 1
+        logger.info(f'进入从者选择界面，返回编队（第 {self._servant_select_hits} 次）')
+        current_device().press('\x1B')
+        schedule.sleep(delay)
+        if self._servant_select_hits >= SERVANT_SELECT_LIMIT:
+            _stop_stalled('编队不符合关卡要求')
+        return True
 
     def formation(self):
         fuse.stall_reset(STALL_WATCHDOG_TICKS)
+        self._servant_select_hits = 0
         while not Detect().isTurnBegin():
+            if self._leave_servant_select(2):
+                continue
             if Detect.cache.isBattleFormation():
                 if get_current_task() == TaskType.DAILY.value and DAILYQUEST.index(self.cfg.dailyQuest.value) == 1:
                     if Detect.cache.getTeamIndex() != 1:
@@ -520,8 +604,11 @@ class Battle(metaclass=log_meta(logger)):
             4(圣晶石): 点击8键不按v键
         """
         self.useUpAP = self.cfg.useUpAP.value
-        if (self.battleCount <= 0 or (get_plan_type() == PlanType.HALT)) and self.useUpAP:
+        idle = get_plan_type() == PlanType.HALT
+        if (self.battleCount <= 0 or idle) and self.useUpAP:
             current_device().press('Z')
+            if self.summary is not None and not idle:
+                self.summary['ap_exhausted'] = True
             logger.info('AP Use Up')
             return False
         if not Detect(0.3).isApEmpty():
@@ -536,103 +623,109 @@ class Battle(metaclass=log_meta(logger)):
                 current_device().press('Z')  # 点击取消
                 return logger.info('Apple Use Up')
         current_device().press('K')
+        if self.summary is not None:
+            self.summary['refill_confirmations'] += 1
         schedule.sleep(1)
         return True
     
     @logit(logger,logging.INFO)
     def chooseFriend(self):
-        """选择好友支援
-        """
-        refreshed = False  # 刷新标志
-        switched = False
+        """优先在当前列表找礼装，未命中再切到合职阶并滑动、刷新。"""
+        logger.info(f"选择{self.reisou}礼装")
+        refreshed = False
+
         def refresh():
             nonlocal refreshed
-            if refreshed:
-                schedule.sleep(8)
-            logger.info('刷新助战')
-            current_device().perform('\xBA', (1000,))
-            while not Detect(1).isEatComfirmation():
-                if Detect.cache.isBattleFormation() or Detect.cache.isTurnBegin():return True
-            Detect().setupFriend()
-            current_device().perform('K', (1000,))
-            while not Detect(1).isFriendChange(): pass
-            refreshed = True
-            schedule.sleep(1)
-            self.swCount = 0
-
-        def checkRefresh():
-            refresh()   
-            while True:
-                if Detect.cache.isNoFriend():
-                    refresh()
+            for attempt in range(1, 4):
+                if refreshed:
+                    schedule.sleep(8)
+                self.checkCrash()
+                frame = Detect()
+                if frame.isBattleFormation() or frame.isTurnBegin():
+                    return 'left'
+                if not frame.isChooseFriend() or frame.isEatComfirmation():
+                    logger.warning(f'未确认助战界面，跳过刷新（{attempt}/3）')
+                    schedule.sleep(1)
                     continue
-                break
-            
-        def checkfriend(times):
-            nonlocal switched
-            for _ in range(times):
-                if Detect().isFriend():
-                    return True
-                if Detect.cache.isNoFriend(): 
-                    if switched: checkRefresh()
-                    break
-                schedule.sleep(1)
-        def sysAssist():
-            logger.info("只有系统助战")
-            schedule.sleep(0.5)
-            current_device().touch((0.1,0.3),500)
-        def switch():
-            nonlocal switched
-            if not switched:
-                Detect().setupFriend()
-                current_device().touch((0.55,0.18),1000)
-                current_device().touch((0.55,0.18))
-                while not Detect(1).isFriendChange(): pass
-                switched = True
+                logger.info(f'刷新助战（{attempt}/3）')
+                current_device().perform('\xBA', (1000,))
+                state = _wait_support(5, confirm=True)
+                if state == 'left':
+                    return state
+                if state != 'confirm':
+                    logger.warning('等待助战刷新确认弹窗超时')
+                    continue
+                current_device().perform('K', (1000,))
+                refreshed = True
+                state = _wait_support(10)
+                if state in ('ready', 'left'):
+                    return state
+                logger.warning('刷新后仍无可用助战' if state == 'empty' else '刷新后等待助战列表超时')
+            _stop_stalled('连续三次刷新助战失败')
 
-        logger.info(f"选择{self.reisou}礼装")
-        while True: 
-            if checkfriend(6):break
-            if Detect.cache.isBattleFormation() or Detect.cache.isTurnBegin():
-                return
-            switch()
-            self.checkCrash()
-        isGrand = Detect.cache.isGrandAssist()
-        if ((get_current_task() == TaskType.DAILY.value and DAILYQUEST.index(self.cfg.dailyQuest.value) == 2) or isGrand) and len(self.reisou) > 1:
-            if not isGrand: checkRefresh()
-            logger.info('选择冠位助战')
-            multi = True
-        else: multi = False
-        if (x:= Detect(0.4).findFriend(self.reisou, multi)):
-            current_device().touch(x)
+        def switch():
+            for attempt in range(1, 4):
+                self.checkCrash()
+                frame = Detect()
+                if frame.isBattleFormation() or frame.isTurnBegin():
+                    return 'left'
+                if frame.isChooseFriend() and not frame.isEatComfirmation():
+                    logger.info(f'切换至合职阶（{attempt}/3）')
+                    current_device().touch((0.55, 0.18), 1000)
+                state = _wait_support(3)
+                if state == 'empty':
+                    return refresh()
+                if state:
+                    return state
+                logger.warning('切换职阶后等待助战列表超时')
+            _stop_stalled('连续三次切换助战职阶失败')
+
+        state = _wait_support(6)
+        switched = state in (None, 'empty')
+        if switched:
+            state = switch()
+        if state == 'left':
             return True
-        switch()
-        self.swCount = 0
-        while not ((x:= Detect(0.4).findFriend(self.reisou, multi)) and (current_device().touch(x), True)[-1]):
-            if self.swCount >= 30 and not Detect.cache.isAssistReisou(): 
-                checkRefresh()
-            # 滑动列表继续查找
-            if Detect.cache.isBattleFormation() or Detect.cache.isTurnBegin():return True
-            if not Detect.cache.isQuestList():
-                if Detect.cache.isFriendex():
-                    sysAssist()
+
+        is_grand = Detect.cache.isGrandAssist()
+        daily_grand = get_current_task() == TaskType.DAILY.value and DAILYQUEST.index(self.cfg.dailyQuest.value) == 2
+        multi = len(self.reisou) > 1 and (daily_grand or bool(is_grand))
+        if multi:
+            if not is_grand and refresh() == 'left':
+                return True
+            logger.info('选择冠位助战')
+
+        swipes = 0
+        while True:
+            frame = Detect(0.4)
+            if frame.isBattleFormation() or frame.isTurnBegin():
+                return True
+            if pos := frame.findFriend(self.reisou, multi):
+                logger.info(f'找到目标助战，点击 {pos}')
+                current_device().touch(pos)
+                return True
+            if not switched:
+                logger.info('当前助战列表未匹配目标礼装')
+                if switch() == 'left':
                     return True
-                checkRefresh()
+                switched = True
                 continue
-            if Detect.cache.isFriendListEnd() or (multi == True and not Detect.cache.isGrandAssist()): # 检查是否到达列表末尾
-                if Detect.cache.isFriendex():
-                    sysAssist()
-                    break
-                checkRefresh()
+            at_end = not frame.isQuestList() or frame.isFriendListEnd() or (multi and not frame.isGrandAssist())
+            if at_end and frame.isFriendex():
+                logger.info('只有系统助战')
+                schedule.sleep(0.5)
+                current_device().touch((0.1, 0.3), 500)
+                return True
+            if at_end or (swipes >= 30 and not frame.isAssistReisou()):
+                if refresh() == 'left':
+                    return True
+                swipes = 0
                 continue
             schedule.sleep(0.2)
-            if multi :
-                current_device().swipe((0.3, 0.84), (0.3, 0.33))
-            else: current_device().swipe((0.3, 0.84), (0.3, 0.27))
-            self.swCount += 1
-            logger.debug(f'滑动次数：{self.swCount}')
-            schedule.sleep(0)
-        return True
+            current_device().swipe((0.3, 0.84), (0.3, 0.33 if multi else 0.27))
+            swipes += 1
+            logger.debug(f'滑动次数：{swipes}')
+
     def checkCrash(self, timeout=300):
         """等待重启线程结束；超时放行，避免重启线程卡死时永久阻塞主循环"""
         deadline = time.time() + timeout
@@ -642,6 +735,15 @@ class Battle(metaclass=log_meta(logger)):
             if time.time() > deadline:
                 logger.error(f'restart_fgo thread not finished within {timeout}s, resume battle process')
                 return
+    def _finish_battle(self, *, bond_full=False):
+        """结算即计一场，是否继续出击另行判断。"""
+        self.battleCount -= 1
+        self.report_progress()
+        if bond_full:
+            logger.warning("有从者羁绊已满，停止")
+            return None
+        return True
+
     def battleProc(self):
         """执行战斗流程主循环
         返回:
@@ -682,16 +784,16 @@ class Battle(metaclass=log_meta(logger)):
                 # self.material = Detect(.4).getMaterial()
                 schedule.sleep(1)
                 if isinstance(res:= Detect().getKizunaLevel(), int) and 15>=res>=10:
-                    return logger.warning("有从者羁绊已满，停止")
+                    return self._finish_battle(bond_full=True)
                 while not Detect().isNext():
                     current_device().perform('\xBE',(500,))
-                    if Detect.cache.isMenu():return True
+                    if Detect.cache.isMenu():return self._finish_battle()
                     if Detect.cache.isSpecialDropSuspended():
                         self.drop +=1
-                        return logger.warning("有从者羁绊已满，停止")  # 羁绊已满，不能继续
+                        return self._finish_battle(bond_full=True)
                     # 前面羁绊没满，后面的满了
                     if isinstance(res:= Detect().getKizunaLevel(), int) and 15>=res>=10:
-                        return logger.warning("有从者羁绊已满，停止")
+                        return self._finish_battle(bond_full=True)
                 if ep := Detect.cache.getEventPoint():
                     logger.info(f'当前活动点：{ep}')
                     pont = int(self.cfg.eventPoints.value)
@@ -702,9 +804,9 @@ class Battle(metaclass=log_meta(logger)):
                     Detect.cache.save(os.path.join(log_dir, "SpecialDrop"))
                     self.drop +=1
                 current_device().perform('\xBF'*3,(800,)*3)
-                return True  # 返回战斗成功完成
+                return self._finish_battle()
             if Detect.cache.isBattleDefeated():return logger.warning("战斗失败")
-            if Detect.cache.isMenu():return True
+            if Detect.cache.isMenu():return self._finish_battle()
             schedule.sleep(1)
             if get_current_task() == TaskType.MAIN.value: skip_plot(self.cfg)
     def retry(self,func):
@@ -880,8 +982,6 @@ class Main(Battle):
 
             if self.battleProc() is None:
                 return None  # 羁绊已满等，不能继续
-            self.battleCount -= 1  # 每完成一场战斗减1，与Battle保持一致
-            self.report_progress()
             notify_set_content(QCoreApplication.translate('fgoCore', '已过关卡数：{}').format(self.battleAmount - self.battleCount), None)
             self.ce.clean_all_address()
             if self.continuousBattle(): continue
@@ -944,8 +1044,11 @@ class Main(Battle):
         return False
     def formation(self):
         fuse.stall_reset(STALL_WATCHDOG_TICKS)    # 编队停滞看门狗（原 Main 无任何看门狗，对齐 Battle.formation）
+        self._servant_select_hits = 0
         while not Detect(0, .3).isTurnBegin():
             skip_plot(self.cfg)
+            if self._leave_servant_select(1):
+                continue
             self.autoFormation()
             if Detect.cache.isBattleFormation():
                 self.checkTeapot()

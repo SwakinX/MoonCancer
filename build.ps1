@@ -19,11 +19,25 @@ $includeModules = @(
 ) -join ','
 # MCP 使用自身的 Bearer 校验，requests 使用 Python 自带的 TLS，不需要 JWT、PyOpenSSL 或 HTTPX 命令行。
 $nofollowMcp = 'jwt,cryptography,urllib3.contrib.pyopenssl,httpx._main'
-# 低频的协议和校验代码保留为字节码，避免编译成 C 后扩大主程序。原生扩展仍随包分发。
-$mcpBytecode = @(
+# 第三方界面、协议和封装层保留字节码，应用本身仍编译为 C，原生计算扩展照常打包。
+$bytecodeOptions = @(
         'mcp', 'pydantic', 'pydantic_settings', 'jsonschema', 'referencing', 'anyio',
-        'httpx', 'httpcore', 'h11', 'starlette', 'sse_starlette', 'uvicorn', 'click', 'python_multipart'
+        'httpx', 'httpcore', 'h11', 'starlette', 'sse_starlette', 'uvicorn', 'click', 'python_multipart',
+        'qfluentwidgets', 'qframelesswindow', 'pyqttoast', 'PIL', 'numpy',
+        'requests', 'urllib3', 'aiohttp', 'edge_tts', 'yaml', 'omegaconf', 'antlr4'
 ) | ForEach-Object { "--noinclude-custom-mode=${_}:bytecode" }
+# 仅使用 Qt Widgets 和 SVG，截图、OCR 和界面资源不使用 AVIF。
+$nofollowGraphics = @(
+        'PySide6.QtDataVisualization', 'PySide6.QtNetwork', 'PySide6.QtOpenGL',
+        'PySide6.QtOpenGLWidgets', 'PIL.AvifImagePlugin', 'PIL._avif'
+) -join ','
+$nativeOptions = @(
+        # Windows CPU wheel 的 Python 绑定内置推理核心，保留 pybind11 和 providers_shared。
+        '--noinclude-dlls=onnxruntime/capi/onnxruntime.dll',
+        '--noinclude-dlls=cv2/opencv_videoio_ffmpeg*.dll',
+        '--noinclude-qt-plugins=tls',
+        '--noinclude-dlls=PySide6/qt-plugins/imageformats/qpdf.dll'
+)
 # 排除-rapidocr：未安装且不会用到的推理后端
 $nofollowRapidocr = @(
         'rapidocr.inference_engine.paddle', 'rapidocr.inference_engine.pytorch',
@@ -69,24 +83,32 @@ try {
 
         # 使用 Nuitka 编译 Python 脚本（包含/排除列表见文件开头的变量定义）
         Write-Output "开始编译"
-        uv run --no-dev  --group build -m nuitka --msvc=latest --standalone --include-windows-runtime-dlls=yes --windows-console-mode=attach --remove-output --windows-icon-from-ico=$iconPath --output-dir=$buildDir --output-folder-name=MoonCancer --output-filename=MoonCancer.exe --include-data-files=$rapidocrYamlPath=rapidocr/ --assume-yes-for-downloads --windows-uac-admin --enable-plugin=pyside6 --include-module=$includeModules @mcpBytecode --nofollow-import-to=$nofollowMcp --nofollow-import-to=$nofollowRapidocr --nofollow-import-to=$nofollowMisc --nofollow-import-to=$nofollowAiohttp --nofollow-import-to=$nofollowOpenvino --company-name=SwakinX --product-name=MoonCancer --file-description="MoonCancer BB亲小助手" --file-version=$versionNumber --product-version=$versionNumber --copyright=Swakin --trademarks=SwakinX --main=$MoonCancerPyPath
+        $nuitkaOptions = @(
+                '--msvc=latest', '--standalone', '--include-windows-runtime-dlls=yes',
+                '--windows-console-mode=attach', '--remove-output', "--windows-icon-from-ico=$iconPath",
+                "--output-dir=$buildDir", '--output-folder-name=MoonCancer', '--output-filename=MoonCancer.exe',
+                "--include-data-files=$rapidocrYamlPath=rapidocr/", '--assume-yes-for-downloads',
+                '--windows-uac-admin', '--enable-plugin=pyside6', "--include-module=$includeModules",
+                "--nofollow-import-to=$nofollowMcp", "--nofollow-import-to=$nofollowGraphics",
+                "--nofollow-import-to=$nofollowRapidocr", "--nofollow-import-to=$nofollowMisc",
+                "--nofollow-import-to=$nofollowAiohttp", "--nofollow-import-to=$nofollowOpenvino",
+                '--company-name=SwakinX', '--product-name=MoonCancer', '--file-description=MoonCancer BB亲小助手',
+                "--file-version=$versionNumber", "--product-version=$versionNumber", '--copyright=Swakin',
+                '--trademarks=SwakinX', "--main=$MoonCancerPyPath"
+        )
+        uv run --no-dev --group build -m nuitka @nuitkaOptions @bytecodeOptions @nativeOptions
         if ($LASTEXITCODE -ne 0) {
                 Copy-Item -Path nuitka-crash-report.xml -Destination $buildDir -Force 
                 throw "Nuitka 编译失败。"
         }
         # 如果成功编译，继续执行后续操作
         Write-Output "编译成功，开始清理文件..."
-        $dllFilesToRemove = @(
-                "$MoonCancerDistPath\cv2\*.dll",
-                "$MoonCancerDistPath\qt6pdf.dll",
-                "$MoonCancerDistPath\qt6network.dll",
-                # qt6datavisualization/QtNetwork 全依赖树无导入方（qtpy 兼容层也未进包），连同 .pyd 一并删除
-                "$MoonCancerDistPath\qt6datavisualization.dll",
-                "$MoonCancerDistPath\PySide6\QtDataVisualization.pyd",
-                "$MoonCancerDistPath\PySide6\QtNetwork.pyd"
-        )
-        foreach ($dllFile in $dllFilesToRemove) {
-                Remove-Item -Path $dllFile -Force -ErrorAction SilentlyContinue
+        # Nuitka 4.5 仍会复制已排除的 qpdf.dll 的间接依赖，QtNetwork 绑定也已排除。
+        foreach ($name in 'qt6pdf.dll', 'qt6network.dll') {
+                $path = Join-Path $MoonCancerDistPath $name
+                if (Test-Path -LiteralPath $path) {
+                        Remove-Item -LiteralPath $path -Force -ErrorAction Stop
+                }
         }
         # 创建 openvino 目录清理
         Write-Output "开始清理 openvino 目录..."
@@ -137,6 +159,9 @@ try {
 
         # 重命名目录
         Write-Output "开始重命名目录..."
+        $exeSize = (Get-Item "$MoonCancerDistPath\MoonCancer.exe" -ErrorAction Stop).Length
+        $appSize = (Get-ChildItem $MoonCancerDistPath -File -Recurse | Measure-Object Length -Sum).Sum
+        Write-Output ("MoonCancer.exe {0:N2} MiB，app 合计 {1:N2} MiB" -f ($exeSize / 1MB), ($appSize / 1MB))
         Rename-Item -Path $MoonCancerDistPath -NewName "app" 
 
         # 可选：生成本地安装版（ISCC 定位由 build_installer.ps1 统一负责；CI 在下载启动器/更新器后单独生成）

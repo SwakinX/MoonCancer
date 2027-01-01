@@ -386,7 +386,7 @@ def _method_meta(fn_node, const_rects):
 
     # —— kind 判定（按方法体首个检测原语调用）——
     if not calls:
-        # 无检测原语（工具函数/状态方法，如 setupFriend/getLvAndName）：无法按原语归类
+        # 无检测原语（工具函数/状态方法，如 getLvAndName）：无法按原语归类
         kind = 'partial'
     elif any(in_loop or in_nested for _, _, in_loop, in_nested in calls) or dynamic_rect:
         # 循环/嵌套函数内调用或矩形为运行期表达式 → 无法完整静态提取（如 findFriend/getCurrentEnemyInfo）

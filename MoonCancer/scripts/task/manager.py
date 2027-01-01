@@ -403,7 +403,15 @@ class TaskManager(QObject):
                     result = None
                     msg = self.tr("无日常任务") if loc is None else str(loc)
             case TaskType.BATTLE:
-                result = core.Battle(cfg).__call__(args.get('questPos'), args.get('count'))
+                battle = core.Battle(cfg)
+                run = getattr(self._ctx, 'run', None)
+                if run is not None:
+                    # HALT 可有多个周期；统计属于本轮 run，不从重挂时的活动配置回读。
+                    battle.summary = run.summary
+                    run.summary.update(ap_exhausted=False, ap_required=None)
+                    run.summary.setdefault('battles_completed', 0)
+                    run.summary.setdefault('refill_confirmations', 0)
+                result = battle.__call__(args.get('questPos'), args.get('count'))
                 msg = self.tr("战斗完成") if result is True else (self.tr("任务终止") if result is None else self.tr("战斗失败"))
             case TaskType.MAIN:
                 result = core.Main(cfg).__call__(args.get('count'))

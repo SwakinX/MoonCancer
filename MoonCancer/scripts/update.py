@@ -13,7 +13,7 @@ base_folder = os.path.dirname(os.getcwd())
 updater_path = os.path.join(base_folder, 'Updater.exe')
 
 # 更新 UI 回调（由 app 层启动时经 register_update_ui 注入，scripts 层不反向依赖 view）
-_show_update_dialog = None          # fn(message) -> bool：更新确认弹窗，返回用户是否确认
+_show_update_dialog = None          # fn(title, content) -> bool：更新确认弹窗，返回用户是否确认
 _create_assets_progress_bar = None  # fn() -> bar：资源更新进度条（含 close()，父级由 view 侧解析）
 
 
@@ -116,7 +116,8 @@ class _UpdateChecker(QObject):
 
         if is_new_version(local_version, remote_version):
             logger.info(f"New version available: {remote_version}")
-            if _show_update_dialog and _show_update_dialog(QCoreApplication.translate("Updater", "检测到新版本 {remote_version} 是否更新？\n\n{description}").format(remote_version=remote_version, description=description)):
+            title = QCoreApplication.translate("Updater", "检测到新版本 {remote_version} 是否更新？").format(remote_version=remote_version)
+            if _show_update_dialog and _show_update_dialog(title, description):
                 if os.path.exists(updater_path):
                     os.startfile(updater_path)
                     os._exit(0)
@@ -126,7 +127,9 @@ class _UpdateChecker(QObject):
         else:
             logger.info(f"It's already the latest version: {local_version}")
             if is_silent and _show_update_dialog:
-                _show_update_dialog(QCoreApplication.translate("Updater", "已经是最新版: {local_version}").format(local_version=local_version))
+                _show_update_dialog(
+                    QCoreApplication.translate("Updater", "已经是最新版: {local_version}").format(local_version=local_version),
+                    description)
             check_assets_update()
 
 
@@ -163,7 +166,7 @@ def check_update(is_silent=False):
         msg = QCoreApplication.translate("Updater", "未找到 Updater.exe，跳过应用版本检查。源码运行或使用源码包时不会自动更新。")
         logger.warning(msg)
         if is_silent and _show_update_dialog:
-            _show_update_dialog(msg)
+            _show_update_dialog(None, msg)
         check_assets_update()
         return
     _checking = True

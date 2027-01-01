@@ -189,6 +189,21 @@ class TestValidateRejects(TestCase):
 
 
 class TestEval(AttachedCase):
+    def test_servant_select_title_and_same_frame_hint(self):
+        table, _ = D.load_defs()
+        rule = table['isServantSelect']
+        for title in ('从者选择', 'サーヴァント選択'):
+            Stub, calls = make_stub(ocr_single=title)
+            self.assertTrue(self.eval_on(Stub, rule))
+            self.assertEqual(calls, [('_ocrSingleText', (0.64, 0, 1, 0.09), True)])
+        for hint in ('请点击想要替换的从者', '入れ替えたいサーヴァントを'):
+            Stub, calls = make_stub(ocr_single=hint)
+            self.assertTrue(self.eval_on(Stub, rule))
+            self.assertEqual(calls[-1], ('_ocrSingleText', (0.41, 0, 0.7, 0.05), False))
+        for title in ('助战选择', 'サポート選択'):
+            Stub, _ = make_stub(ocr_single=title)
+            self.assertFalse(self.eval_on(Stub, rule))
+
     def eval_on(self, stub_cls, entry_):
         D.attach(stub_cls, {'p': entry_}, {'p'})
         return getattr(stub_cls, 'p')(stub_cls())

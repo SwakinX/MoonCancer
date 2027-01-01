@@ -106,10 +106,10 @@ class MessageComboBox(MessageBox):
 
 
 class MessageBoxUpdate(MessageBox):
-    def __init__(self, content: str, parent=None):
+    def __init__(self, title: Optional[str], content: str, parent=None):
         if parent is None:
             parent = QApplication.activeWindow()
-        super().__init__(self.tr("更新"), content, parent)
+        super().__init__(title or self.tr("更新"), content, parent)
         self.textLayout.removeWidget(self.contentLabel)
         self.contentLabel.clear()
         self.contentLabel.hide()

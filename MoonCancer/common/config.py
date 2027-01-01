@@ -164,7 +164,7 @@ class Config(QObject):
         with open(self.file, "w", encoding="utf-8") as f:
             json.dump(self.toDict(), f, ensure_ascii=False, indent=4)
 
-    def load(self, file=None, config=None):
+    def load(self, file=None, config=None, *, strict=False):
         """ load config
 
         Parameters
@@ -174,6 +174,8 @@ class Config(QObject):
 
         config: Config
             deprecated, kept for signature compatibility
+        strict: bool
+            读取失败时抛出异常，供启动前核对配置使用
         """
         if isinstance(file, (str, Path)):
             self.file = Path(file)
@@ -183,6 +185,8 @@ class Config(QObject):
             with open(self.file, encoding="utf-8") as f:
                 data = json.load(f)
         except (OSError, ValueError):
+            if strict:
+                raise
             data = {}
 
         # map config items'key to item and update the value
@@ -266,10 +270,10 @@ def gui_set(item, value, save=True):
         cfgGUI.set(item, value, save=save)
 
 
-def build_config(config_name: str) -> Config:
+def build_config(config_name: str, *, strict=False) -> Config:
     """为指定配置构建独立的 Config 实例（多开用，不触碰全局 UI 配置）"""
     c = Config()
-    c.load(os.path.join(config_dir, config_name, 'config.json'))
+    c.load(os.path.join(config_dir, config_name, 'config.json'), strict=strict)
     return c
 
 

@@ -10,8 +10,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 from test_fgoAtlas import FakeResponse, FakeSession  # noqa: E402
 
-from scripts.voice.aligner import (AlignResult, AtlasAligner, BUFFER_SIZE,  # noqa: E402
-                                   RATIO_THRESHOLD)
+from scripts.voice.aligner import (AlignResult, AtlasAligner, BUFFER_SIZE)  # noqa: E402
 from scripts.voice.atlas import AtlasClient, _Breaker, _Throttle  # noqa: E402
 from scripts.voice.script_parser import normalize, parse_script, strip_punct  # noqa: E402
 
@@ -214,7 +213,7 @@ class TestSearchRhythm(unittest.TestCase):
     def test_search_every_two_pages(self):
         for p in PAGES[:5]:
             self.al.feed('旁白', p.text)   # 旁白跳过名牌二路查询，只统计正文路
-        self.assertEqual(self._search_count(), 2)          # 第 2、4 页各一次
+        self.assertEqual(self._search_count(), 3)          # 长首句提前检索，后续仍间隔两页
 
     def test_buffer_trimmed(self):
         for p in PAGES[:5]:
@@ -234,20 +233,49 @@ class TestSearchRhythm(unittest.TestCase):
         self.assertEqual(self.al.state, AtlasAligner.UNLOCKED)
 
 
-class TestNameBonus(unittest.TestCase):
-    def test_name_bonus_crosses_threshold(self):
-        """名牌第二信号：ratio 低于阈值时，名牌命中可过阈值（权重低）"""
-        with tempfile.TemporaryDirectory() as d:
-            al = make_aligner(FakeSession(make_routes()), d)
-            script = parse_script(SID, RAW)
-            ocr = '前辈，请留神后面的敌人阵容。'   # 一档 ratio≈0.58 <0.6
-            hit = al._locate(script, normalize(ocr), '', 0, len(script.stream))
-            self.assertIsNotNone(hit)
-            self.assertLess(hit[0], RATIO_THRESHOLD)
-            hit2 = al._locate(script, normalize(ocr), '玛修', 0, len(script.stream))
-            self.assertIsNotNone(hit2)
-            self.assertGreaterEqual(hit2[0], RATIO_THRESHOLD)
-            self.assertEqual(hit2[1], 2)          # PAGES[2] 所在页
+    def test_long_first_page_locks_immediately(self):
+        al = make_aligner(FakeSession(make_routes()), self._tmp.name)
+        self.assertTrue(al.feed(*ocr_page(PAGES[0])).locked_now)
+
+    def test_old_search_cannot_lock_after_reset(self):
+        al = self.al
+        entry = ocr_page(PAGES[0])
+        al._buffer = [entry]
+        def delayed_fetch(sid):
+            al.reset()
+            al._buffer = [entry]
+            return parse_script(SID, RAW)
+        al._query_ids = lambda q: [SID]
+        al._fetch_script = delayed_fetch
+        al._search_lock(al._generation, [entry])
+        self.assertFalse(al.is_locked)
+
+    def test_last_page_must_match(self):
+        script = parse_script(SID, RAW)
+        entries = [ocr_page(p) for p in PAGES[:2]] + [('玛修', '屏幕已经换到其它场景')]
+        self.assertIsNone(self.al._verify(script, entries))
+
+    def test_repeated_first_sentence_is_ambiguous(self):
+        script = parse_script(SID, RAW + RAW)
+        self.al._hints = [script]
+        self.assertFalse(self.al.feed(*ocr_page(PAGES[0])).locked)
+
+    def test_name_does_not_override_body_mismatch(self):
+        self.al._lock_on(parse_script(SID, RAW), 1)
+        self.assertFalse(self.al.feed('玛修', '前辈，请留神后面的敌人阵容。').locked)
+
+    def test_changed_negation_or_number_falls_back_to_ocr(self):
+        script = parse_script(SID, '＠甲\n开头。[k]\n＠甲\n我们今天需要搬运20份物资到基地。[k]')
+        self.al._lock_on(script, 0)
+        for text in ('我们今天不需要搬运20份物资到基地。', '我们今天需要搬运30份物资到基地。'):
+            self.assertFalse(self.al.feed('甲', text).locked)
+            self.assertEqual(self.al._cursor, 0)
+
+    def test_skip_to_exact_page_over_similar_next(self):
+        script = parse_script(SID, '＠甲\n开头。[k]\n＠甲\n欢迎大家明天再来这里观看演出。[k]\n'
+                                   '＠甲\n中间一页。[k]\n＠甲\n欢迎大家今天再来这里观看演出。[k]')
+        self.al._lock_on(script, 0)
+        self.assertEqual(self.al.feed('甲', script.pages[3].text).page.index, 3)
 
 
 class TestBackwardJump(unittest.TestCase):
@@ -303,6 +331,41 @@ class TestPlotReaderAlign(unittest.TestCase):
 
 
 class TestBackgroundSearch(unittest.TestCase):
+    def test_follow_next_script_beyond_neighbor_limit(self):
+        import threading
+        from unittest.mock import Mock
+        scripts = [parse_script(str(i), f'＠玛修\n这是第{i}本剧本的对白。[k]') for i in range(10)]
+        for current, nxt in zip(scripts, scripts[1:]):
+            current.next_script_id = nxt.script_id
+        client = Mock()
+        client.load_character_bank.return_value = []
+        workers = []
+        ready = threading.Event()
+
+        def fetch(sid):
+            workers.append(threading.current_thread())
+            return scripts[int(sid)]
+
+        def neighbors(sid):
+            ready.set()
+            return [s for s in scripts if s.script_id != sid][:8]
+
+        client.get_parsed_script.side_effect = fetch
+        client.neighbor_scripts.side_effect = neighbors
+        al = AtlasAligner(client, background=True)
+        self.addCleanup(al.close)
+        with al._state_lock:
+            al._lock_on(scripts[0], 0)
+        for script in scripts[1:]:
+            self.assertTrue(ready.wait(3))
+            ready.clear()
+            if script is scripts[-2]:
+                result = al.jump_script(script.script_id)
+            else:
+                result = al.feed(*ocr_page(script.pages[0]))
+            self.assertEqual(result.script_id, script.script_id)
+        self.assertNotIn(threading.current_thread(), workers)
+
     def test_lock_lands_in_background(self):
         """background=True：feed 即时返回未锁定，锁定在 worker 落地（不阻塞朗读）"""
         import time
@@ -343,7 +406,7 @@ class TestQuestHint(unittest.TestCase):
             al = make_aligner(session, d)
             al.set_quest_hint('关卡入口测试任务')        # background=False：内联解析
             self.assertEqual(len(al._hints), 1)
-            al.feed(*ocr_page(PAGES[1]))
+            self.assertTrue(al.feed(*ocr_page(PAGES[1])).locked_now)
             res = al.feed(*ocr_page(PAGES[2]))
             self.assertTrue(res.locked)
             self.assertEqual(res.script_id, SID)

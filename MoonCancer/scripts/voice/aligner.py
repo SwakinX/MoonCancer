@@ -1,21 +1,8 @@
 # coding:utf-8
 """剧本对齐器：OCR 文本 → 权威剧本页定位（设计文档 §16.5）。
 
-状态机：
-  UNLOCKED ──攒≥2页 OCR 且检索+验证通过──► LOCKED(scriptId, cursor)
-      ▲                                          │
-      │      失配 → 扩窗重对齐（cursor 前向 → 剩余 → 全剧本，命中即跳转）
-      └────────────── 连续 3 页全剧本无命中 ──────┘
-
-- 对齐在「字符流」上滑窗（SequenceMatcher.ratio），页是流上的区间标注；
-  滑窗按 step 采样（性能取舍，step ≤ L/6），由 0.6 阈值的容错余量覆盖采样偏差；
-- 两档归一化对称作用于查询与流：一档去空白，二档再去标点（OCR 丢/错标点容错）；
-- OCR 名牌作第二评分信号（权重低，仅参与过阈值判定，不改变窗口选择）；
-- 战斗/插播后优先在相邻剧本内本地验证（秒重锁，零网络）；
-- 线程模型（§16.10）：feed 仅在朗读线程调用且只做本地操作（滑窗/缓冲/邻居验证），
-  **UNLOCKED 检索与候选下载在后台 worker 执行**（_state_lock 串行化状态变更），
-  朗读循环永不等待网络——锁定在后台落地，下一页起自动切权威文本；
-- 网络失败一律静默降级，朗读不受影响（§16.8）。
+先用标题、相邻剧本和后台检索候选定位，再逐页验证当前画面。
+无法确认时由调用方朗读 OCR；网络结果只可写入发起检索的会话。
 """
 import queue as queue_mod
 import threading
@@ -25,6 +12,7 @@ from typing import List, Optional, Tuple
 
 from scripts.voice.atlas import AtlasClient, AtlasUnavailable
 from common.logger import get_logger
+from scripts.voice import voice_worker
 from scripts.voice.script_parser import Page, ParsedScript, OptionBlockView, normalize, strip_punct
 
 logger = get_logger('fgoAligner')
@@ -32,7 +20,7 @@ logger = get_logger('fgoAligner')
 RATIO_THRESHOLD = 0.6      # 接受阈值（OCR 错字容错）
 NAME_BONUS = 0.05          # 名牌命中的评分加成（第二信号，权重低）
 NAME_RATIO = 0.7           # 名牌命中判定阈值
-LOOKAHEAD = 1500           # LOCKED 前向搜索窗口（字符）
+FIRST_QUERY_LEN = 14       # 足够长的首句直接发起正文检索
 UNLOCK_MISS = 3            # 连续全剧本失配 N 页 → 回 UNLOCKED（OCR 乱码容错）
 BUFFER_SIZE = 3            # UNLOCKED 滚动缓冲页数
 SEARCH_EVERY = 2           # UNLOCKED 每 N 页最多检索一次
@@ -71,6 +59,8 @@ class AtlasAligner:
         self.state = self.UNLOCKED
         self._buffer: List[Tuple[str, str]] = []   # [(名牌, 归一化正文)] 滚动缓冲
         self._pages_since_search = 0
+        self._generation = 0
+        self._candidates = []
         self._script: Optional[ParsedScript] = None
         self._cursor = 0                            # 当前页序号
         self._miss_streak = 0                       # 连续全剧本失配页数
@@ -78,7 +68,6 @@ class AtlasAligner:
         self._hints: List[ParsedScript] = []        # 关卡标题直连候选（§16.5 P4）
         self._name_bank: List[str] = []             # 本地角色名库（charaSet 累积，§16.7）
         self._just_locked = False                   # 待随下一枚锁定结果上抛（§16.6）
-        self._last_entry: Optional[Tuple[str, str]] = None  # 最近一次 feed（锁定锚定当前屏）
         self._read_mark: Tuple[str, int] = ('', -1)  # 最近已朗读页（peek 同屏基准）
         # 分支待确认：点击某条后乐观跳转，下一屏用 (选项序号, 分支起点) 候选验证
         self._pending_branch: Optional[Tuple[str, int, List[Tuple[int, int]]]] = None
@@ -109,20 +98,19 @@ class AtlasAligner:
         """喂入一页 OCR（名牌, 正文）；纯标点等无效文本不改变状态
 
         本地操作即时返回；UNLOCKED 检索交后台 worker，不阻塞朗读；
-        LOCKED 末页的跨本取剧本在锁外进行（§16.10：持锁仅本地操作）"""
+        LOCKED 末页使用已预取的相邻剧本"""
         ocr = normalize(text)
         if len(strip_punct(ocr)) < MIN_VALID_LEN:
             return AlignResult(locked=False)
         entry = (normalize(name or ''), ocr)
-        self._last_entry = entry
         with self._state_lock:
             if self.state != self.LOCKED:
                 return self._feed_unlocked(entry)
-            # 末页且无待验证分支：预取下一本（锁外联网/读盘，持锁仅本地操作）
+            # 末页优先使用已预取的邻居，播放线程不等网络。
             need_next = (self._pending_branch is None
                          and self._cursor + 1 >= len(self._script.pages)
                          and getattr(self._script, 'next_script_id', ''))
-        nxt = self._fetch_script(need_next) if need_next else None
+        nxt = self._available_script(need_next) if need_next else None
         with self._state_lock:
             if self.state != self.LOCKED or self._script is None:
                 return AlignResult(locked=False)   # 取剧本期间被 reset/换本：放弃本轮
@@ -147,16 +135,20 @@ class AtlasAligner:
                         f'{("（" + reason + "）") if reason else ""}')
             return self._result(jumped=True)
 
+    def _available_script(self, sid):
+        if not self.background:
+            return self._fetch_script(sid)
+        return next((s for s in self._neighbors if s.script_id == sid), None)
+
     def jump_script(self, script_id: str, page: int = 0) -> AlignResult:
         """跨本主动切换：加载下一本并锁定到指定页；失败保持原状态（朗读回落 OCR）"""
         if self._script is not None and self._script.script_id == script_id:
             return self.jump_to(page, '跨本复位')
-        script = self._fetch_script(script_id)
+        script = self._available_script(script_id)
         if script is None or not script.pages:
             logger.warning(f'下一本剧本 {script_id} 不可用，保持当前对齐')
             return AlignResult(locked=False)
         with self._state_lock:
-            self._last_entry = None      # 禁止旧屏锚点校正，严格从指定页开始
             self._lock_on(script, min(max(page, 0), len(script.pages) - 1))
             self._pending_branch = None
             return self._result(jumped=True)
@@ -231,15 +223,8 @@ class AtlasAligner:
         if script is None or sid != script.script_id:
             self._pending_branch = None
             return None
-        hit_page = None
-        for _, start in cands:
-            if start >= len(script.pages):
-                continue
-            hit = self._locate_from_page(script, ocr, name, start, LOOKAHEAD)
-            if hit is not None and self._passes(hit[0]) \
-                    and self._page_matches(script, ocr, hit[1]):
-                hit_page = hit[1]
-                break
+        # 用户可能手动选择了另一支，先比较所有分支起始页。
+        hit_page = self._match(script, entry, [start for _, start in cands])
         self._pending_branch = None
         if hit_page is None:
             return None
@@ -277,25 +262,12 @@ class AtlasAligner:
             if self._read_mark != (self._script.script_id, self._cursor):
                 return False
             page = self._script.pages[self._cursor]
-            r = SequenceMatcher(None, normalize(text), normalize(page.text)).ratio()
-            return r >= RATIO_THRESHOLD
+            return strip_punct(text) == strip_punct(page.text)
 
     def mark_page_read(self, script_id: str, index: int) -> None:
         """朗读层回写：该页音频已播出（peek 同屏判断的基准，§16.7）"""
         with self._state_lock:
             self._read_mark = (script_id, index)
-
-    def force_step(self, n: int = 1) -> AlignResult:
-        """切句等待超时的自愈：不检索，按一次触摸=一页直接前进 n 页（§16.7）
-
-        超时说明触摸已发出但正文未稳定；直接推进避免整本扫描的耗时。
-        若触摸实际未生效，会读早一页，下一屏由 peek 同屏判断纠回，不重复朗读"""
-        with self._state_lock:
-            if self.state != self.LOCKED or self._script is None:
-                return AlignResult(locked=False)
-            self._cursor = min(self._cursor + n, len(self._script.pages) - 1)
-            self._miss_streak = 0
-            return self._result()
 
     @property
     def is_locked(self) -> bool:
@@ -303,66 +275,68 @@ class AtlasAligner:
             return self.state == self.LOCKED
 
     def reset(self) -> None:
-        """回 UNLOCKED；保留邻居剧本，便于秒重锁"""
+        """开始新的朗读会话，作废旧候选与在途检索。"""
         with self._state_lock:
-            if self.state == self.LOCKED:
-                logger.info('剧本对齐失配，回退 OCR 模式')
-            self.state = self.UNLOCKED
-            self._script = None
-            self._cursor = 0
-            self._miss_streak = 0
-            self._read_mark = ('', -1)
-            self._just_locked = False
-            self._pending_branch = None
+            self._neighbors = []
+            self._generation += 1
+            self._buffer.clear()
+            self._hints = []
+            self._candidates = []
+            self._pages_since_search = 0
+            self._unlock()
+
+    def _unlock(self):
+        self.state = self.UNLOCKED
+        self._script = None
+        self._cursor = 0
+        self._miss_streak = 0
+        self._read_mark = ('', -1)
+        self._just_locked = False
+        self._pending_branch = None
 
     # ---- LOCKED：本地增量对齐 + 逐步扩窗（§16.5.2/16.5.4）----
 
     def _feed_locked(self, entry: Tuple[str, str],
                      nxt: Optional[ParsedScript] = None) -> AlignResult:
-        name, ocr = entry
         script, prev = self._script, self._cursor
-        # 1) 下一页起前向 LOOKAHEAD（一档→二档）：同文本连页（角色轮替复述等）
-        #    也能正确推进；同屏重 OCR 由朗读层 peek 拦截，不会走到这里
-        if prev + 1 < len(script.pages):
-            hit = self._locate_from_page(script, ocr, name, prev + 1, LOOKAHEAD)
-            if hit is None or not self._passes(hit[0]):
-                hit = self._locate_range(script, ocr, name, prev + 1)
-        else:
-            hit = None
-        # 2) 已读至末页且仍对不上 → 主动切入下一本验证（只前进一本，失败回落原路径）
-        #    nxt 由 feed 在锁外预取传入；确为本剧本的下一本才使用（防取剧本期间换本）
-        if (hit is None or not self._passes(hit[0])) and prev + 1 >= len(script.pages):
-            if (nxt is not None and nxt.pages
-                    and nxt.script_id == getattr(script, 'next_script_id', '')):
-                h2 = self._locate_from_page(nxt, ocr, name, 0, LOOKAHEAD)
-                if h2 is None or not self._passes(h2[0]):
-                    h2 = self._locate_range(nxt, ocr, name, 0)
-                if (h2 is not None and self._passes(h2[0])
-                        and self._page_matches(nxt, ocr, h2[1])):
-                    logger.info(f'跨本切换：{script.script_id} 已读至末页 → '
-                                f'{nxt.script_id} 第 {h2[1] + 1} 页')
-                    self._lock_on(nxt, h2[1])
-                    return self._result(jumped=True)
-        # 3) 扩窗：全剧本（含回退区域与末页，覆盖回翻）
-        if hit is None or not self._passes(hit[0]):
-            hit = self._locate_range(script, ocr, name, 0)
-        if hit is None or not self._passes(hit[0]):
+        expected = prev + 1
+        # 逐页精确命中优先于附近的模糊命中，快进后不能被相似的下一句截住。
+        page = self._match(script, entry, range(expected, min(expected + 6, len(script.pages))),
+                           expected=expected, exact=True)
+        if page is None and expected == len(script.pages) and nxt and nxt.script_id == script.next_script_id:
+            page = self._match(nxt, entry, range(len(nxt.pages)), expected=0)
+            if page is not None:
+                self._lock_on(nxt, page)
+                return self._result(jumped=True)
+        if page is None:
+            # 先扫描完整页的精确命中。快进几十页也无需逐句做模糊比对。
+            indices = range(len(script.pages))
+            page = self._match(script, entry, indices, expected=expected, exact=True)
+            if page is None:
+                page = self._match(script, entry, indices, expected=expected)
+        if page is None:
+            self._buffer.append(entry)
+            del self._buffer[:-BUFFER_SIZE]
             return self._register_miss()
-        _, page, _ = hit
-        if not self._page_matches(script, ocr, page):
-            logger.debug(f'命中页与屏上文本不符（第 {page + 1} 页），不推进')
-            return self._register_miss()
-        jumped = page != prev + 1     # 非常规推进（快进/回翻）才算跳转
+        if self._miss_streak:
+            self._candidates = []
+            self._buffer.clear()
+            self._generation += 1
         self._cursor = page
         self._miss_streak = 0
-        return self._result(jumped=jumped)
+        if page != expected:
+            logger.debug(f'按当前画面重新定位：{script.script_id} {prev + 1} → {page + 1}')
+        return self._result(jumped=page != expected)
 
     def _register_miss(self) -> AlignResult:
         """失配计数；连续 UNLOCK_MISS 次熔断回 UNLOCKED（§16.5.4）"""
         self._miss_streak += 1
         logger.info(f'剧本对齐失配 {self._miss_streak}/{UNLOCK_MISS}，本页不推进')
+        if self._miss_streak == 2 and self.background:
+            self._submit_search()
         if self._miss_streak >= UNLOCK_MISS:
-            self.reset()
+            # 已提交的检索可用最新失配页验证；显式 reset 才丢弃整个会话。
+            self._unlock()
             return AlignResult(locked=False, unlocked_now=True)
         return AlignResult(locked=False)
 
@@ -372,52 +346,53 @@ class AtlasAligner:
         self._buffer.append(entry)
         del self._buffer[:-BUFFER_SIZE]
         self._pages_since_search += 1
-        if self._try_lock_from(self._hints, clear_hints=True):   # 标题直连优先（免检索）
+        if self._try_lock_from(self._hints, single_min=8) or self._try_lock_from(self._neighbors):
             return self._result()
-        if self._try_lock_from(self._neighbors):                 # 邻居本地验证（零网络）
+        if self._try_lock_from(self._candidates):
             return self._result()
-        if self._pages_since_search >= SEARCH_EVERY:
+        early = (len(self._buffer) == 1 and not self._hints and not self._neighbors
+                 and len(strip_punct(entry[1])) >= FIRST_QUERY_LEN)
+        if early or self._pages_since_search >= SEARCH_EVERY:
             self._pages_since_search = 0
             self._submit_search()
         return self._result()
 
-    def _try_lock_from(self, scripts: List[ParsedScript],
-                       clear_hints: bool = False) -> bool:
-        """候选组逐个验证（≥2 页单调），命中即锁定；hints 命中后清空。
+    def _try_lock_from(self, scripts, single_min=None):
+        if not scripts or not self._buffer:
+            return False
+        matches = []
+        for script in scripts:
+            page = self._verify(script, self._buffer)
+            if page is not None:
+                matches.append((script, page))
+        if len(matches) == 1:
+            script, page = matches[0]
+        elif not matches and single_min and len(scripts) == 1:
+            script = scripts[0]
+            entry = self._buffer[-1]
+            if len(strip_punct(entry[1])) < single_min:
+                return False
+            page = self._match(script, entry, range(len(script.pages)), exact=True)
+            if page is None:
+                return False
+        else:
+            return False
+        self._lock_on(script, page)
+        return True
 
-        邻居刷新交后台 worker（'neighbors' 任务）——feed 全程零网络（§16.10）"""
-        for s in scripts:
-            cursor = self._verify(s, self._buffer)
-            if cursor is not None:
-                with self._state_lock:
-                    self._lock_on(s, cursor)
-                if clear_hints:
-                    self._hints = []
-                if self.background:
-                    self._ensure_job_worker()
-                    self._jobs.put(('neighbors', s.script_id))
-                else:
-                    self._load_neighbors(s.script_id)   # 内联模式（测试）
-                return True
-        return False
-
-    def _verify(self, script: ParsedScript,
-                entries: List[Tuple[str, str]]) -> Optional[int]:
-        """缓冲页在该剧本中 ≥2 页单调命中才认可；返回最后一页序号（§16.5.3）"""
-        last, hits = None, 0
-        for name, ocr in entries:
-            hit = self._locate_range(script, ocr, name, 0)
-            if hit is None or not self._passes(hit[0]):
-                continue
-            page = hit[1]
-            if last is not None and page <= last:
-                continue   # 非单调（重复句等）不计入
-            last, hits = page, hits + 1
-        return last if hits >= 2 else None
+    def _verify(self, script, entries):
+        # 必须匹配最新一屏，不能用两条已过期的历史命中朗读当前页。
+        if len(entries) < 2:
+            return None
+        current = self._match(script, entries[-1], range(len(script.pages)))
+        if current is not None and any(self._match(script, old, range(current)) is not None
+                                       for old in entries[:-1]):
+            return current
+        return None
 
     def _submit_search(self) -> None:
         """检索任务交后台 worker（不阻塞朗读）；background=False 时内联（测试）"""
-        entries = list(self._buffer)
+        entries = (self._generation, list(self._buffer))
         if self.background:
             self._ensure_job_worker()
             if self._jobs.qsize() >= 1:   # 已有待处理检索：本页跳过，下轮再试
@@ -429,8 +404,7 @@ class AtlasAligner:
 
     def _ensure_job_worker(self) -> None:
         if self._job_thread is None or not self._job_thread.is_alive():
-            self._job_thread = threading.Thread(target=self._job_loop, daemon=True,
-                                                name='AtlasSearch')
+            self._job_thread = voice_worker(self._job_loop, 'AtlasSearch')
             self._job_thread.start()
 
     def _job_loop(self) -> None:
@@ -444,12 +418,12 @@ class AtlasAligner:
             except Exception as e:
                 logger.warning(f'检索任务异常: {e}')
 
-    def _run_job(self, job: Tuple[str, list]) -> None:
+    def _run_job(self, job: tuple) -> None:
         kind, payload = job
         if kind == 'search':
-            self._search_lock(payload)    # 网络+验证在 worker，不持状态锁
+            self._search_lock(*payload)    # 网络+验证在 worker，不持状态锁
         elif kind == 'hint':
-            self._resolve_hint(payload)
+            self._resolve_hint(*payload)
         elif kind == 'neighbors':
             self._load_neighbors(payload)
 
@@ -461,13 +435,14 @@ class AtlasAligner:
         title = normalize(title)
         if len(title) < 4:
             return
+        payload = (self._generation, title)
         if self.background:
             self._ensure_job_worker()
-            self._jobs.put(('hint', title))
+            self._jobs.put(('hint', payload))
         else:
-            self._run_job(('hint', title))
+            self._run_job(('hint', payload))
 
-    def _resolve_hint(self, title: str) -> None:
+    def _resolve_hint(self, generation, title: str) -> None:
         try:
             matches = self.client.match_quests(title)
         except AtlasUnavailable as e:
@@ -483,40 +458,40 @@ class AtlasAligner:
             if script is not None:
                 hints.append(script)
         with self._state_lock:
+            if generation != self._generation or self.is_locked or self._shutdown.is_set():
+                return
             self._hints = hints
+            self._try_lock_from(hints, single_min=8)
         logger.info(f'标题直连：{len(hints)} 个候选剧本待验证')
 
-    def _search_lock(self, entries: List[Tuple[str, str]]) -> None:
-        """两路查询（正文最长句 + 名牌）→ 候选按本地相似度重排 → 逐个验证锁定"""
+    def _search_obsolete(self, generation):
+        with self._state_lock:
+            return (generation != self._generation or self._shutdown.is_set()
+                    or (self.state == self.LOCKED and self._miss_streak < 2))
+
+    def _search_lock(self, generation, entries):
+        if self._search_obsolete(generation):
+            return
         query = max((ocr for _, ocr in entries), key=len, default='')
-        sids: List[str] = []
-        if len(query) >= MIN_QUERY_LEN:
-            sids += self._query_ids(query)
-        name = entries[-1][0] if entries else ''
-        if name not in _SKIP_NAME_QUERIES and len(name) >= 2:
-            sids += self._query_ids(name)          # 名牌第二路查询
-        # 去重保序，仅取前 N 个候选解析（限速下控制下载成本）
-        seen, uniq = set(), []
-        for sid in sids:
-            if sid and sid not in seen:
-                seen.add(sid)
-                uniq.append(sid)
-        scored = []
-        for sid in uniq[:SEARCH_CANDIDATES]:
+        ids = self._query_ids(query) if len(query) >= MIN_QUERY_LEN else []
+        unique = len(set(ids)) == 1
+        name = entries[-1][0]
+        if not ids and name not in _SKIP_NAME_QUERIES and len(name) >= 2:
+            ids = self._query_ids(name)
+        candidates = []
+        for sid in list(dict.fromkeys(ids))[:SEARCH_CANDIDATES]:
+            if self._search_obsolete(generation):
+                return
             script = self._fetch_script(sid)
             if script is not None:
-                scored.append((self._local_similarity(script), sid, script))
-        scored.sort(key=lambda x: x[0], reverse=True)   # 本地相似度重排
-        if scored:
-            logger.info('检索候选：' + ', '.join(f'{sid}({r:.2f})' for r, sid, _ in scored))
-        for _, sid, script in scored:
-            cursor = self._verify(script, entries)
-            if cursor is not None:
-                with self._state_lock:
-                    self._lock_on(script, cursor)
-                self._load_neighbors(sid)   # 已在 worker：邻居预解析直接做
+                candidates.append(script)
+        with self._state_lock:
+            if self._search_obsolete(generation):
                 return
-        logger.info(f'检索未锁定：{len(scored)} 个候选均未通过验证')
+            self._candidates = candidates
+            # 检索期间若已翻页，仅接受能覆盖最新画面的连续证据。
+            single = unique and entries == self._buffer
+            self._try_lock_from(candidates, FIRST_QUERY_LEN if single else None)
 
     def _query_ids(self, query: str) -> List[str]:
         try:
@@ -533,43 +508,52 @@ class AtlasAligner:
             logger.warning(f'剧本 {script_id} 获取失败: {e}')
             return None
 
-    def _load_neighbors(self, script_id: str) -> None:
-        """相邻剧本预解析（worker 调用；清单缓存后仅读盘）"""
+    def _load_neighbors(self, script: ParsedScript) -> None:
+        """先交付明确的下一本，再加载数量受限的同关卡候选。"""
+        with self._state_lock:
+            # 同一本中 OCR 短暂失配也会作废检索代次，但不应取消预取。
+            if self._script is not script or self._shutdown.is_set():
+                return
+            sid = script.next_script_id
+            nxt = next((s for s in self._neighbors if s.script_id == sid), None)
+        if sid and nxt is None:
+            nxt = self._fetch_script(sid)
+            with self._state_lock:
+                if self._script is not script or self._shutdown.is_set():
+                    return
+                if nxt is not None:
+                    self._neighbors = [nxt]
         try:
-            neighbors = self.client.neighbor_scripts(script_id)
+            neighbors = self.client.neighbor_scripts(script.script_id)
         except Exception as e:
             logger.warning(f'邻居剧本获取异常: {e}')
             neighbors = []
         with self._state_lock:
-            self._neighbors = neighbors
-
-    def _local_similarity(self, script: ParsedScript) -> float:
-        """候选重排用：缓冲页在该剧本内的最高 score（不做阈值判定）"""
-        best = 0.0
-        for name, ocr in self._buffer:
-            hit = self._locate_range(script, ocr, name, 0)
-            if hit is not None:
-                best = max(best, hit[0])
-        return best
+            if self._script is script and not self._shutdown.is_set():
+                if nxt is not None and all(s.script_id != sid for s in neighbors):
+                    neighbors = [nxt, *neighbors]
+                self._neighbors = neighbors
 
     def _lock_on(self, script: ParsedScript, cursor: int) -> None:
-        """状态变更（调用方持/自行获取 _state_lock；邻居加载由调用方负责）"""
+        """锁定或跨本后更新预取任务，旧会话的结果不得覆盖新剧本。"""
         self._script = script
         self._cursor = cursor
         self.state = self.LOCKED
         self._miss_streak = 0
         self._just_locked = True
+        self._read_mark = ('', -1)
         self._pending_branch = None
         self._buffer.clear()          # 锁定后缓冲使命完成
         self._pages_since_search = 0
         self._update_name_bank(script.characters)
-        # 检索在后台完成，期间屏面可能已前进：以最近一次 feed 为锚校正 cursor
-        last = self._last_entry
-        if last:
-            hit = self._locate_range(script, last[1], last[0], 0)
-            if (hit is not None and self._passes(hit[0]) and hit[1] > self._cursor
-                    and self._page_matches(script, last[1], hit[1])):
-                self._cursor = hit[1]
+        self._generation += 1
+        self._hints = []
+        self._candidates = []
+        if self.background:
+            self._ensure_job_worker()
+            self._jobs.put(('neighbors', script))
+        else:
+            self._load_neighbors(script)
         logger.info(f'已锁定剧本 {script.script_id}（{len(script.pages)} 页），'
                     f'从第 {self._cursor + 1} 页继续朗读')
 
@@ -601,74 +585,55 @@ class AtlasAligner:
 
     # ---- 匹配核心 ----
 
-    def _passes(self, score: float) -> bool:
-        return score >= self.ratio_threshold
-
-    def _page_matches(self, script: ParsedScript, ocr: str, page: int) -> bool:
-        """朗读前校验：屏上 OCR 与命中页全文一致（防 cursor 跳到屏后页）"""
-        return SequenceMatcher(None, normalize(ocr),
-                               normalize(script.pages[page].text)).ratio() >= self.ratio_threshold
-
-    def _locate_from_page(self, script: ParsedScript, ocr: str, name: str,
-                          page: int, lookahead: int) -> Optional[Tuple[float, int, bool]]:
-        """自指定页起前向滑窗，一档→二档"""
-        hit = self._locate(script, ocr, name,
-                           self._page_start(script, page, plain=False),
-                           self._page_start(script, page, plain=False) + lookahead)
-        if hit is None:
-            p_start = self._page_start(script, page, plain=True)
-            hit = self._locate(script, ocr, name, p_start, p_start + lookahead, plain=True)
-        return hit
-
-    def _locate_range(self, script: ParsedScript, ocr: str, name: str,
-                      from_page: int) -> Optional[Tuple[float, int, bool]]:
-        """自指定页起到剧本末尾滑窗，一档→二档"""
-        hit = self._locate(script, ocr, name,
-                           self._page_start(script, from_page, plain=False),
-                           len(script.stream))
-        if hit is None:
-            p_start = self._page_start(script, from_page, plain=True)
-            hit = self._locate(script, ocr, name, p_start,
-                               len(script.plain_stream), plain=True)
-        return hit
-
-    def _locate(self, script: ParsedScript, ocr: str, name: str, start: int, end: int,
-                plain: bool = False) -> Optional[Tuple[float, int, bool]]:
-        """字符流 [start, end) 滑窗取最佳 (score, 页, plain)；score = ratio + 名牌加成，
-        阈值由调用方判定"""
-        stream, spans = ((script.plain_stream, script.plain_spans) if plain
-                         else (script.stream, script.spans))
-        if plain:
-            ocr = strip_punct(ocr)    # 二档对称：查询同样去标点
-        end = min(end, len(stream))
-        L = len(ocr)
-        if L < MIN_VALID_LEN or end - start < L:
-            return None
-        step = max(2, L // 6)
-        best_ratio, best_end = 0.0, -1
-        for pos in range(start, end - L + 1, step):
-            r = SequenceMatcher(None, ocr, stream[pos:pos + L]).ratio()
-            if r > best_ratio:
-                best_ratio, best_end = r, pos + L
-        if best_end < 0:
-            return None
-        page, best_ov = script.page_at(best_end - L, plain=plain), -1
-        for i, (s, e) in enumerate(spans):
-            ov = min(e, best_end) - max(s, best_end - L)
-            if ov > best_ov:
-                best_ov, page = ov, i
-        score = best_ratio
-        if name:
-            speaker = script.pages[page].speaker
-            if SequenceMatcher(None, name, normalize(speaker)).ratio() >= NAME_RATIO:
-                score += NAME_BONUS
-        return (score, page, plain)
-
     @staticmethod
-    def _page_start(script: ParsedScript, page: int, plain: bool) -> int:
-        """页序号 → 该页在（一/二档）字符流中的起始偏移"""
-        spans = script.plain_spans if plain else script.spans
-        return spans[page][0] if 0 <= page < len(spans) else 0
+    def _critical_chars(text):
+        return ''.join(c for c in text if c.isdigit() or c in '不没无未别勿非')
+
+    def _match(self, script, entry, indices, expected=None, exact=False):
+        name, text = entry
+        query = strip_punct(text)
+        if len(query) < MIN_VALID_LEN:
+            return None
+        candidates = []
+        critical = self._critical_chars(query)
+        for i in indices:
+            page = script.pages[i]
+            start, end = script.plain_spans[i]
+            target = script.plain_stream[start:end]
+            near = expected is not None and abs(i - expected) <= 4
+            if target == query:
+                ratio = 1.0
+            elif exact or min(len(query), len(target)) < 7:
+                continue
+            else:
+                threshold = max(self.ratio_threshold, 0.85 if near else 0.94)
+                if 2 * min(len(query), len(target)) < threshold * (len(query) + len(target)):
+                    continue
+                # 数字、否定词差异可能改变语义，不能仅因其余字符相似而替换原文。
+                if critical != self._critical_chars(target):
+                    continue
+                matcher = SequenceMatcher(None, query, target, autojunk=False)
+                if matcher.quick_ratio() < threshold:
+                    continue
+                ratio = matcher.ratio()
+                if ratio < threshold:
+                    continue
+            named = name not in _SKIP_NAME_QUERIES
+            agrees = named and SequenceMatcher(None, name, normalize(page.speaker)).ratio() >= NAME_RATIO
+            if named and not agrees and page.speaker not in _SKIP_NAME_QUERIES:
+                continue
+            if ratio == 1 and i == expected:
+                return i
+            if len(query) < 5 and not near and not agrees:
+                continue
+            score = ratio + (NAME_BONUS if agrees else 0)
+            candidates.append((score, i))
+        if not candidates:
+            return None
+        candidates.sort(reverse=True)
+        if len(candidates) > 1 and candidates[0][0] - candidates[1][0] < 0.04:
+            return None
+        return candidates[0][1]
 
     def _result(self, jumped: bool = False) -> AlignResult:
         with self._state_lock:

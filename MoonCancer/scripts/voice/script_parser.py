@@ -18,11 +18,12 @@ SPEAKER_MARK = '＠'      # 说话人行前缀（全角）
 NARRATOR = '旁白'        # 无名说话人映射
 MASTER = '御主'          # 选项页说话人（与现有 detectOption 行为一致）
 MASTER_TOKEN = '\ue000'  # 正文 [%1]（玩家名）占位哨兵：Page.text 保留，对齐流剔除
+_SPEAKER_PREFIX_RE = re.compile(r'^[A-Za-zⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ0-9]{1,4}\s*[：:]\s*')   # 说话人显示前缀（A：/I：/E： 等，与 roles._PREFIX_RE 一致）
 _FULLWIDTH_ALNUM = str.maketrans({
     chr(c): chr(c - 0xFEE0)
     for c in (*range(0xFF21, 0xFF3B), *range(0xFF41, 0xFF5B), *range(0xFF10, 0xFF1A))
 })
-MANIFEST_VERSION = 7     # 清单格式版本（v7：新增选项块结构 blocks/Page.block·bi·next，需重解析旧清单）
+MANIFEST_VERSION = 8     # 清单格式版本（v8：说话人 [%1] 占位归并为御主，需重解析旧清单）
 
 OPTION_PREFIX_RE = re.compile(r'^[?？]\s*\d+\s*[：:]')   # 选项编号前缀（读白剥离共用）
 _OPTION_RE = OPTION_PREFIX_RE
@@ -360,8 +361,9 @@ def parse_script(script_id: str, raw: str, gender: str = '男') -> ParsedScript:
         if line.startswith(SPEAKER_MARK):      # 说话人行 → 翻页
             flush()
             speaker = tags.strip(line[len(SPEAKER_MARK):]).strip()
-            if speaker and set(speaker) <= {'＠'}:
-                speaker = MASTER               # ＠／＠＠：玩家名占位（御主）
+            speaker = _SPEAKER_PREFIX_RE.sub('', speaker).strip()
+            if speaker and (set(speaker) <= {'＠'} or MASTER_TOKEN in speaker):
+                speaker = MASTER               # ＠／＠＠／[%1]：玩家名占位（御主）
             speaker = speaker or NARRATOR
             continue
         if line.startswith(_OPTION_END):       # 选项块结束 → 公共续页起点

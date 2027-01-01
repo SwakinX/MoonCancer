@@ -384,18 +384,6 @@ class XDetectBase(ScreenKnowledgeMixin, metaclass=log_meta(logger)):
         return num_labels - 1
 
     @coroutine
-    def _asyncImageChange(self, rect, threshold=.05):
-        """异步检测图像变化(协程)"""
-        img = self._crop(rect)
-        detect = yield None
-        while True:
-            tmp = detect._crop(rect)
-            detect = yield threshold < cv2.matchTemplate(
-                img, tmp, cv2.TM_SQDIFF_NORMED
-            )[0][0]
-            img = tmp
-
-    @coroutine
     def _asyncImageStable(self, rect, threshold=.05, stable_frames=3):
         """异步检测画面静止(协程)
 
@@ -685,16 +673,6 @@ class DetectBase(XDetectBase):
         if (t := super()._find(*args, **kwargs)) is not None:
             fuse.reset(self)
         return t
-
-    @coroutine
-    def _asyncImageChange(self, *args, **kwargs):
-        """带熔断重置的异步图像变化检测"""
-        inner = super()._asyncImageChange(*args, **kwargs)
-        p = yield None
-        while True:
-            if t := inner.send(p):
-                fuse.reset(self)
-            p = yield t
 
 class XDetectCN(DetectBase):
     tmpl=IMG.BASE.IMG_CN.value

@@ -88,15 +88,32 @@ def test_mcp_tools(service, tmp_path):
             async with streamable_http_client(service, http_client=client) as (read, write, _):
                 async with ClientSession(read, write) as session:
                     init = await session.initialize()
-                    assert 'run_in_background=true' in init.instructions
                     tools = {t.name: t for t in (await session.list_tools()).tools}
                     assert {'task_run', 'task_wait', 'task_restart', 'task_force_stop_all', 'task_stop',
                             'task_pause', 'task_resume', 'status', 'device_connect', 'device_reconnect'} <= tools.keys()
+                    prompts = [init.instructions]
                     for name in ('task_run', 'task_restart', 'task_wait'):
-                        assert 'run_in_background=true' in tools[name].description
-                        assert 'Invoke-MoonCancerTask.ps1' in tools[name].description
+                        prompts.append(tools[name].description)
                         assert 'run_in_background' not in tools[name].inputSchema['properties']
-                    assert 'run_in_background' not in tools['task_stop'].description
+                    for prompt in prompts:
+                        assert '宿主后台执行' in prompt
+                        assert '只做一次启动确认' in prompt and 'task_wait 跳过确认' in prompt
+                        assert '只续等原作业' in prompt
+                        for token in ('DSH', 'pwsh', 'job_output', 'run_in_background', '.ps1'):
+                            assert token not in prompt
+                    assert '宿主后台执行' not in tools['task_stop'].description
+                    assert 'cfg' in tools['status'].inputSchema['properties']
+                    assert 'keyword' in tools['detect_catalog'].inputSchema['properties']
+                    ocr = {'full_text': '强化任务', 'items': [
+                        {'text': '强化任务', 'center': [0.123457, 0.25], 'box': [0, 0, 1, 1]}]}
+                    with patch.object(server.registry, 'invoke', return_value=ocr) as read_ocr:
+                        short = await session.call_tool('ocr', {'cfg': '小号'})
+                        assert short.content[0].text == '强化任务 @ (0.123,0.250)'
+                        assert short.structuredContent == ocr
+                        assert (await session.call_tool('ocr', {'mode': 'text'})).content[0].text == '强化任务'
+                        full = await session.call_tool('ocr', {'mode': 'full'})
+                        assert '强化任务' in full.content[0].text and '0.123457' in full.content[0].text
+                        read_ocr.assert_called_with('ocr')
                     props = tools['task_run'].inputSchema['properties']
                     assert not {'wait', 'count'} & props.keys()
                     for config in (props['config_override'], tools['plan_update'].inputSchema['properties']['updates']):
@@ -160,3 +177,122 @@ def test_state_gate(tool):
         with patch.object(server.registry, 'invoke') as invoke:
             server._dispatch(tool, {'cfg': 'A'})
             invoke.assert_called_once_with(tool, cfg='A')
+
+
+def test_targeted_status_rejects_corrupt_config(monkeypatch, tmp_path):
+    from common import config
+    monkeypatch.setattr(config, 'config_dir', str(tmp_path))
+    (tmp_path / 'A').mkdir()
+    (tmp_path / 'A' / 'config.json').write_text('{', encoding='utf-8')
+    monkeypatch.setattr(server, '_config_names', lambda: ['A'])
+    monkeypatch.setattr(server, '_get_context', lambda name: None)
+    with pytest.raises(ApiError, match='无法读取配置'):
+        server._configs_snapshot('A')
+
+
+def test_targeted_status_does_not_probe_other_instances(monkeypatch):
+    from scripts.task import context
+    cfg = types.SimpleNamespace(**{s.attr: types.SimpleNamespace(value=1) for s in server.plans.FIELD_SPECS})
+    cfg.simulatorType.value = 'mumu'
+    cfg.eatApple.value = '金苹果'
+    cfg.fuseFrames.value = 600
+    target = types.SimpleNamespace(name='小号', cfg=cfg, is_running=False, device=None,
+                                   fuse=types.SimpleNamespace(max=450))
+    peer = types.SimpleNamespace(name='日常', cfg=cfg, is_running=True)
+    from common import config
+    monkeypatch.setattr(config, 'build_config', lambda _, *, strict: cfg)
+    monkeypatch.setattr(context, 'all_contexts', lambda: [target, peer])
+    monkeypatch.setattr(server, '_config_names', lambda: ['小号', '日常'])
+    monkeypatch.setattr(server, '_pending_dialog', lambda _: None)
+    with patch.object(server, '_get_context', return_value=target) as lookup, \
+            patch.object(server, '_emulator_state', return_value={}) as probe:
+        rows = server._configs_snapshot('小号')
+        lookup.assert_called_once_with('小号')
+        probe.assert_called_once_with('小号', cfg)
+        assert rows[0]['plan']['eat_apple'] == '金苹果'
+        assert rows[0]['fuse']['max'] == 450
+        assert rows[0]['plan']['fuse_frames'] == 600
+        assert rows[0]['active_peers'][0]['name'] == '日常'
+        assert '金苹果' in server._display('status', {'configs': rows}, 'compact')
+        lookup.return_value = None
+        assert server._configs_snapshot('小号')[0]['fuse']['max'] == 600
+        with pytest.raises(ApiError):
+            server._configs_snapshot('无此方案')
+
+
+def test_filtered_logs_and_catalog(tmp_path, monkeypatch):
+    from api import tools
+    from common import logger
+    monkeypatch.setattr(logger, 'log_dir', str(tmp_path))
+    (tmp_path / 'log.log').write_text('[t][INFO] AP 1\n[t][DEBUG] AP 2\n[t][WARNING] AP 3\n[t][ERROR] other\n',
+                                      encoding='utf8')
+    assert tools._tool_log_tail(None, source='main', keyword='ap', n=1) == {
+        'lines': ['[t][WARNING] AP 3'], 'truncated': True}
+    assert len(tools._tool_log_tail(None, source='main', level='DEBUG')['lines']) == 4
+    catalog = {'states': [{'name': 'isAP', 'meta': {'type': 'ocr', 'desc': '体力'}},
+                          {'name': 'other', 'meta': {'type': 'template'}}]}
+    monkeypatch.setattr(tools.meta, 'load_catalog', lambda: catalog)
+    result = tools._tool_detect_catalog(None, keyword='体力', category='ocr')
+    assert result['states'] == catalog['states'][:1]
+    assert '体力' in server._display('detect_catalog', result, 'compact')
+    assert len(catalog['states']) == 2
+
+
+@pytest.mark.parametrize('kind,code,expected', [(None, 2, 'AP_EXHAUSTED'), ('USER_STOP', 2, 'USER_STOP'), (None, 3, None)])
+def test_battle_summary_is_per_run(kind, code, expected, monkeypatch):
+    from scripts.task.service import TaskRun
+    run = TaskRun(threading.Thread(), 'battle', code=code, stop={'kind': kind},
+                  summary={'battles_completed': 7, 'ap_exhausted': True, 'refill_confirmations': 0})
+    ctx = types.SimpleNamespace(name='小号', run=run)
+    monkeypatch.setattr(confirm, '_collect_shots', lambda *a: [])
+    monkeypatch.setattr(confirm, '_battle_state_safe', lambda _: {'ap': [7, 146]})
+    result = confirm._terminal_payload(ctx, run)
+    assert result['kind'] == expected and result['code'] == code
+    assert (result['status'] == 'completed') == (expected == 'AP_EXHAUSTED')
+    ctx.run = None
+    assert confirm._terminal_payload(ctx, run)['summary']['ap_after'] == 7
+
+
+@pytest.mark.parametrize('settled,bond,expected', [(True, 15, 1), (True, 9, 1), (False, 9, 0)])
+def test_count_settled_battle_even_when_bond_full(settled, bond, expected):
+    from scripts.battle import core
+    from unittest.mock import Mock
+
+    battle = object.__new__(core.Battle)
+    battle.servantCount = battle.battleAmount = battle.battleCount = 1
+    battle.drop = battle._reported_battles = battle._reported_drops = 0
+    battle.summary = {'battles_completed': 0}
+    battle.checkCrash = Mock()
+    frame = Mock()
+    frame.isTurnBegin.return_value = frame.isSpecialDropRainbowBox.return_value = False
+    frame.isBattleFinished.return_value = frame.isNext.return_value = settled
+    frame.isCompleteDirectly.return_value = frame.getEventPoint.return_value = False
+    frame.isBattleDefeated.return_value = not settled
+    frame.getKizunaLevel.return_value = bond
+    with patch.object(core, 'Detect', return_value=frame, cache=frame), patch.object(core, 'schedule'), \
+            patch.object(core, 'notify_set_content'), patch.object(core, 'update_battle_result') as report, \
+            patch.object(core, 'current_device'):
+        assert battle.battleProc() is (True if settled and bond < 10 else None)
+        assert battle.summary['battles_completed'] == expected
+        assert report.call_count == expected
+        battle.report_progress()
+        assert report.call_count == expected
+    assert battle.summary['battles_completed'] == expected
+
+
+def test_battle_progress_and_natural_ap_stop(monkeypatch):
+    from scripts.battle import core
+
+    battle = object.__new__(core.Battle)
+    battle._cfg = types.SimpleNamespace(useUpAP=types.SimpleNamespace(value=True))
+    battle.summary = {'battles_completed': 0, 'refill_confirmations': 0, 'ap_exhausted': False}
+    battle.battleAmount, battle.battleCount = 1, -6
+    battle.drop = battle._reported_battles = battle._reported_drops = 0
+    monkeypatch.setattr(core, 'update_battle_result', lambda delta: None)
+    monkeypatch.setattr(core, 'get_plan_type', lambda: core.PlanType.NONE)
+    with patch.object(core, 'current_device') as device:
+        battle.report_progress()
+        battle.report_progress()
+        assert battle.eatApple() is False
+        device.return_value.press.assert_called_once_with('Z')
+    assert battle.summary == {'battles_completed': 7, 'refill_confirmations': 0, 'ap_exhausted': True}

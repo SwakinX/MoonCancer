@@ -275,7 +275,7 @@ class TestConfigsSnapshotDevice(unittest.TestCase):
             return False
 
         stub = types.SimpleNamespace(
-            build_config=lambda name: types.SimpleNamespace(
+            build_config=lambda name, *, strict=False: types.SimpleNamespace(
                 region=_Item('JP'), simulatorType=_Item('leidian14')))
         self._patch_names({'c1': None})
         p1 = patch.dict(sys.modules, {'common.config': stub})

@@ -79,8 +79,8 @@ ARCHIVE_SIDE_EFFECT = {'getKizunaLevel', 'isSpecialDropSuspended'}
 
 # ---- 排除（附录 D「排除」表，名称 → 理由）----
 EXCLUDED = {
-    'setupFriend': '写线程本地 watcher 状态',
-    'isFriendChange': '依赖 setupFriend 先调用',
+    'setupFriend': '旧版助战监听，已移除',
+    'isFriendChange': '旧版助战监听，已移除',
     'findFriend': '置 isgrandbattle 实例标志；带业务参数',
     'waitMotinStable': '阻塞最长 10s',
     'save': '写文件',

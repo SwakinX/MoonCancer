@@ -205,7 +205,7 @@ class BasicSettingCard(ExpandGroupSettingCard):
         self.useTeapot = CfgSwitchSettingCard(
             FIF.CAFE,
             self.tr('使用茶壶'),
-            self.tr('是否使用茶壶（包括风暴罐），在编队界面和继续战斗时检测'),
+            self.tr('在编队和连续出击时设置茶壶，不改变风暴罐等其他道具的开关'),
             cfg.useTeapot,
             parent
         )
